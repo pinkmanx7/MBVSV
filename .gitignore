@@ -37,3 +37,7 @@ desktop.ini
 # ---------- Local documentation screenshots ----------
 IMG/
 *.node
+
+# Generated at runtime by server.js
+select_file.ps1
+select_folder.ps1
