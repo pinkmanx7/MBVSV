@@ -1,15 +1,17 @@
+require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
-const { db, initDb } = require('./db');
+const { db, initDb, reconnectDb } = require('./db');
 const XLSX = require('xlsx');
 
 const app = express();
 const PORT = process.env.PORT || 5050;
-const JWT_SECRET = 'SANGAM_SECRET_2026_KEY_VAL';
+const JWT_SECRET = process.env.JWT_SECRET || 'SANGAM_SECRET_2026_KEY_VAL';
 
 app.use(cors());
 app.use(express.json({ limit: '100mb' }));
@@ -1198,21 +1200,11 @@ app.post('/api/backups/restore', authenticateToken, async (req, res) => {
     const destPath = process.pkg ? path.join(path.dirname(process.execPath), 'database.sqlite') : path.join(__dirname, 'database.sqlite');
     fs.copyFileSync(backupFilePath, destPath);
 
-    // Re-initialize Knex database pool
-    // Need to require/re-create pool
-    global.dbInstance = knex({
-      client: 'sqlite3',
-      connection: { filename: destPath },
-      useNullAsDefault: true
-    });
+    // Re-initialize the Knex connection pool
+    reconnectDb();
 
-    // Write audit log using fresh database instance
-    const logDb = global.dbInstance;
-    await logDb('audit_logs').insert({
-      username: req.user.username,
-      action: `Restored database to backup: ${fileName}`,
-      ip_address: req.headers['x-forwarded-for'] || req.socket.remoteAddress
-    });
+    // Write audit log using the fresh database instance
+    await logAction(req.user.id, req.user.username, `Restored database to backup: ${fileName}`, req);
 
     res.json({ message: 'Database restored successfully. System reloaded.' });
     
@@ -1308,20 +1300,11 @@ app.post('/api/backups/restore-from-file', authenticateToken, async (req, res) =
     const destPath = process.pkg ? path.join(path.dirname(process.execPath), 'database.sqlite') : path.join(__dirname, 'database.sqlite');
     fs.copyFileSync(filePath, destPath);
 
-    // Re-initialize Knex database pool
-    global.dbInstance = knex({
-      client: 'sqlite3',
-      connection: { filename: destPath },
-      useNullAsDefault: true
-    });
+    // Re-initialize the Knex connection pool
+    reconnectDb();
 
-    // Write audit log using fresh database instance
-    const logDb = global.dbInstance;
-    await logDb('audit_logs').insert({
-      username: req.user.username,
-      action: `Restored database from manual file: ${filePath}`,
-      ip_address: req.headers['x-forwarded-for'] || req.socket.remoteAddress
-    });
+    // Write audit log using the fresh database instance
+    await logAction(req.user.id, req.user.username, `Restored database from manual file: ${filePath}`, req);
 
     res.json({ message: 'Database restored successfully. System reloading.' });
 
@@ -1460,6 +1443,36 @@ app.post('/api/anniversary-templates', authenticateToken, async (req, res) => {
     res.status(201).json({ id: newId, template_name, template_image, status });
   } catch (err) {
     res.status(500).json({ message: 'Failed to create anniversary template', error: err.message });
+  }
+});
+
+app.delete('/api/birthday-templates/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const existing = await db('birthday_templates').where({ id }).first();
+    if (!existing) {
+      return res.status(404).json({ message: 'Birthday template not found' });
+    }
+    await db('birthday_templates').where({ id }).delete();
+    await logAction(req.user.id, req.user.username, `Deleted birthday template: ${existing.template_name}`, req);
+    res.json({ message: 'Birthday template deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to delete birthday template', error: err.message });
+  }
+});
+
+app.delete('/api/anniversary-templates/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const existing = await db('anniversary_templates').where({ id }).first();
+    if (!existing) {
+      return res.status(404).json({ message: 'Anniversary template not found' });
+    }
+    await db('anniversary_templates').where({ id }).delete();
+    await logAction(req.user.id, req.user.username, `Deleted anniversary template: ${existing.template_name}`, req);
+    res.json({ message: 'Anniversary template deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to delete anniversary template', error: err.message });
   }
 });
 

@@ -6,13 +6,44 @@ const dbPath = process.pkg
   ? path.join(path.dirname(process.execPath), 'database.sqlite')
   : path.join(__dirname, 'database.sqlite');
 
-const db = knex({
-  client: 'sqlite3',
-  connection: {
-    filename: dbPath
+function createKnex() {
+  return knex({
+    client: 'sqlite3',
+    connection: {
+      filename: dbPath
+    },
+    useNullAsDefault: true
+  });
+}
+
+let dbInstance = createKnex();
+
+// The exported `db` is a stable proxy so the underlying connection pool can be
+// safely re-created (e.g. after restoring a backup) without every route having
+// to be rewired to a new Knex instance.
+const db = new Proxy(function () {}, {
+  apply(target, thisArg, args) {
+    return dbInstance(...args);
   },
-  useNullAsDefault: true
+  get(target, prop) {
+    const value = dbInstance[prop];
+    return typeof value === 'function' ? value.bind(dbInstance) : value;
+  },
+  set(target, prop, value) {
+    dbInstance[prop] = value;
+    return true;
+  },
+  has(target, prop) {
+    return prop in dbInstance;
+  }
 });
+
+// Re-create the Knex connection pool. Call this after `db.destroy()` when the
+// database file has been replaced on disk.
+function reconnectDb() {
+  dbInstance = createKnex();
+  return db;
+}
 
 async function initDb() {
   console.log('Initializing database at:', dbPath);
@@ -898,5 +929,7 @@ async function initDb() {
 
 module.exports = {
   db,
-  initDb
+  initDb,
+  reconnectDb,
+  dbPath
 };

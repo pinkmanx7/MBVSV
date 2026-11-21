@@ -667,6 +667,59 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
     reader.readAsDataURL(file);
   };
 
+  const handleDeleteTemplate = async (templateId, isAnniversary) => {
+    if (!templateId) return;
+    const typeLabel = isAnniversary ? 'anniversary' : 'birthday';
+    if (!window.confirm(`Delete this custom ${typeLabel} template? This cannot be undone.`)) return;
+
+    try {
+      const endpoint = isAnniversary
+        ? '/api/anniversary-templates'
+        : '/api/birthday-templates';
+
+      const response = await fetch(`${endpoint}/${templateId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        alert(err.message || 'Failed to delete template.');
+        return;
+      }
+
+      // Remove any saved coordinates for the deleted template
+      setSettings(prev => {
+        const section = isAnniversary ? 'anniversary' : 'birthday';
+        const coords = { ...(prev[section]?.templates_coords || {}) };
+        delete coords[templateId];
+        return {
+          ...prev,
+          [section]: { ...prev[section], templates_coords: coords }
+        };
+      });
+
+      // Reload the template list and select the first remaining template
+      const res = await fetch(endpoint, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (isAnniversary) {
+          setAnniversaryTemplates(data);
+          setSelectedAnnivTemplateId(data.length ? data[0].id.toString() : '');
+        } else {
+          setBirthdayTemplates(data);
+          setSelectedBdayTemplateId(data.length ? data[0].id.toString() : '');
+        }
+      }
+      alert('Template deleted successfully.');
+    } catch (err) {
+      console.error('Error deleting template:', err);
+      alert('Error connecting to template delete API.');
+    }
+  };
+
   const handleLogoUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -2325,6 +2378,26 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
                             <Upload size={14} /> Upload Custom Template / டெம்ப்ளேட் பதிவேற்றவும்
                           </label>
                         </div>
+                        {selectedBdayTemplateId && !['1','2','3'].includes(selectedBdayTemplateId) && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTemplate(selectedBdayTemplateId, false)}
+                            className="btn btn-secondary"
+                            style={{
+                              padding: '6px 12px',
+                              fontSize: '0.76rem',
+                              borderColor: '#be123c',
+                              color: '#be123c',
+                              borderStyle: 'solid',
+                              borderWidth: '1px',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              backgroundColor: 'transparent'
+                            }}
+                          >
+                            Delete Template
+                          </button>
+                        )}
                       </div>
                     </div>
                     <p style={{ margin: '8px 0 0 0', fontSize: '0.72rem', color: '#64748b' }}>

@@ -331,6 +331,16 @@ const Events = ({ token, setCurrentPage }) => {
       ? `<img src="${settings.sangam_details.logo_path}" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover; margin-bottom: 8px;" />`
       : `<div style="width: 45px; height: 45px; border-radius: 50%; background-color: #0d2c6c; color: white; display: flex; align-items: center; justify-content: center; font-size: 22px; margin: 0 auto 8px auto;">⚖️</div>`;
 
+    const start = `${selectedEvent.date.split('-').reverse().join('/')} ${selectedEvent.time || ''}`.trim();
+    const end = getEventEndDateTime(selectedEvent.date, selectedEvent.time, selectedEvent.title_en);
+    const rsvp = getEventRSVP(selectedEvent.id);
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('Please allow pop-ups to print the event report.');
+      return;
+    }
+
     printWindow.document.write(`
       <html>
         <head>

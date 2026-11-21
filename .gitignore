@@ -1,0 +1,39 @@
+# ---------- Dependencies ----------
+node_modules/
+client/node_modules/
+client/node-modules/
+node-modules/
+
+# ---------- Build / packaged output ----------
+/dist/
+sangam_final/
+*.exe
+*.exe.bak
+*.rar
+
+# ---------- Runtime data (contains personal information) ----------
+database.sqlite
+database.sqlite.bak
+*.sqlite
+*.sqlite.bak
+*.db
+backups/
+uploads/*
+!uploads/*theme*.jpg
+!uploads/.gitkeep
+
+# ---------- Environment / secrets ----------
+.env
+.env.local
+*.log
+
+# ---------- Editor / OS ----------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Local documentation screenshots ----------
+IMG/
+*.node

@@ -832,6 +832,39 @@ const Members = ({ token, currentUser }) => {
     );
   };
 
+  // Compute sorted members array based on active sorting field and direction
+  const sortedMembers = useMemo(() => {
+    return [...members].sort((a, b) => {
+      let valA = a[sortField];
+      let valB = b[sortField];
+
+      if (sortField === 'name') {
+        valA = language === 'ta' ? (a.name_ta || a.name_en || '') : (a.name_en || a.name_ta || '');
+        valB = language === 'ta' ? (b.name_ta || b.name_en || '') : (b.name_en || b.name_ta || '');
+      }
+
+      if (valA === undefined || valA === null) valA = '';
+      if (valB === undefined || valB === null) valB = '';
+
+      if (sortField === 'member_no') {
+        // Natural numeric sorting for Member No
+        return sortDirection === 'asc'
+          ? String(valA).localeCompare(String(valB), undefined, { numeric: true, sensitivity: 'base' })
+          : String(valB).localeCompare(String(valA), undefined, { numeric: true, sensitivity: 'base' });
+      }
+
+      if (typeof valA === 'string') {
+        return sortDirection === 'asc'
+          ? valA.localeCompare(valB)
+          : valB.localeCompare(valA);
+      } else {
+        return sortDirection === 'asc'
+          ? (valA > valB ? 1 : -1)
+          : (valA < valB ? 1 : -1);
+      }
+    });
+  }, [members, sortField, sortDirection, language]);
+
   if (viewMode === 'idcard') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -1228,39 +1261,6 @@ const Members = ({ token, currentUser }) => {
       </div>
     );
   }
-
-  // Compute sorted members array based on active sorting field and direction
-  const sortedMembers = useMemo(() => {
-    return [...members].sort((a, b) => {
-      let valA = a[sortField];
-      let valB = b[sortField];
-
-      if (sortField === 'name') {
-        valA = language === 'ta' ? (a.name_ta || a.name_en || '') : (a.name_en || a.name_ta || '');
-        valB = language === 'ta' ? (b.name_ta || b.name_en || '') : (b.name_en || b.name_ta || '');
-      }
-
-      if (valA === undefined || valA === null) valA = '';
-      if (valB === undefined || valB === null) valB = '';
-
-      if (sortField === 'member_no') {
-        // Natural numeric sorting for Member No
-        return sortDirection === 'asc'
-          ? String(valA).localeCompare(String(valB), undefined, { numeric: true, sensitivity: 'base' })
-          : String(valB).localeCompare(String(valA), undefined, { numeric: true, sensitivity: 'base' });
-      }
-
-      if (typeof valA === 'string') {
-        return sortDirection === 'asc'
-          ? valA.localeCompare(valB)
-          : valB.localeCompare(valA);
-      } else {
-        return sortDirection === 'asc'
-          ? (valA > valB ? 1 : -1)
-          : (valA < valB ? 1 : -1);
-      }
-    });
-  }, [members, sortField, sortDirection, language]);
 
   // --- STANDARD DIRECTORY VIEW ---
   return (
