@@ -7,9 +7,9 @@ The app runs as a local web server (`Node.js + Express + SQLite`) with a React (
 The same code can be packaged as a single Windows `.exe` with `pkg`.
 
 > [!IMPORTANT]
-> The GitHub repository is **public**. Never commit `database.sqlite`, uploaded member photos,
-> backups, or exported reports — they contain personal information. These paths are ignored by
-> `.gitignore` and have been removed from the repository history.
+> This repository manages personal member data and **must stay private**. Never commit
+> `database.sqlite`, uploaded member photos, backups, or exported reports — they contain personal
+> information. These paths are ignored by `.gitignore` and were removed from the Git history.
 
 ---
 
@@ -166,6 +166,18 @@ next to the generated executable, or let the app create them on first launch.
 | PowerShell folder picker does not open | Run the server on Windows, or use the built-in folder browser in the app. |
 
 ---
+
+## Publishing this repository safely
+
+The history was rewritten to remove the database, backups, screenshots and uploaded photos.
+Unreachable old commits can still be cached by GitHub for a while even after a force-push, so the
+repository has been set to **private**. If you want to publish the source:
+
+1. Confirm that `git log --all --name-only` contains no `database.sqlite`, `backups/`, `IMG/`
+   or personal `uploads/` files.
+2. Delete the existing GitHub repository and create a fresh one, then push this clean history
+   (`git push -u origin main`). Alternatively, ask GitHub Support to purge unreachable objects.
+3. Only then change the repository visibility back to public.
 
 ## License
 
