@@ -122,12 +122,9 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
       { key: 'occasion', labelTa: 'நிகழ்ச்சி', labelEn: 'Occasion' },
       { key: 'member_no', labelTa: 'உறுப்பினர் எண்', labelEn: 'Member ID' },
       { key: 'name', labelTa: 'உறுப்பினர் பெயர்', labelEn: 'Member Name' },
-      { key: 'spouse_name', labelTa: 'துணைவர் பெயர்', labelEn: 'Spouse Name' },
       { key: 'company_name', labelTa: 'நிறுவனத்தின் பெயர்', labelEn: 'Company Name' },
       { key: 'date', labelTa: 'தேதி', labelEn: 'Date' },
-      { key: 'days_left', labelTa: 'மீதமுள்ள நாட்கள்', labelEn: 'Days Left' },
       { key: 'mobile', labelTa: 'கைபேசி எண்', labelEn: 'Mobile No.' },
-      { key: 'status', labelTa: 'நிலை', labelEn: 'Status' },
       { key: 'action', labelTa: 'செயல்', labelEn: 'Action' }
     ]
   };
@@ -137,7 +134,7 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
     fees: ['sno', 'receipt_no', 'member_no', 'name', 'fee_type', 'amount', 'paid_date', 'financial_year'],
     arrears: ['sno', 'member_no', 'name', 'mobile', 'membership_type', 'status', 'action'],
     blood: ['sno', 'member_no', 'name', 'blood_group', 'mobile', 'status', 'action'],
-    occasions: ['sno', 'occasion', 'member_no', 'name', 'spouse_name', 'company_name', 'date', 'days_left', 'mobile', 'status', 'action']
+    occasions: ['sno', 'occasion', 'member_no', 'name', 'company_name', 'date', 'mobile', 'action']
   });
 
   const [columnWidths, setColumnWidths] = useState({});
@@ -598,6 +595,28 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
     }
   };
 
+  // Clear scope / title / file name for the birthday & anniversary export menu
+  const getOccasionExportMeta = (data = []) => {
+    const isBirthdayOnly = occasionType === 'Birthday';
+    const isAnniversaryOnly = occasionType === 'Anniversary';
+    const birthdayCount = data.filter(d => d.type === 'Birthday').length;
+    const anniversaryCount = data.filter(d => d.type === 'Anniversary').length;
+
+    return {
+      scope: isBirthdayOnly
+        ? 'Birthday Wishes (பிறந்தநாள் வாழ்த்துக்கள்)'
+        : isAnniversaryOnly
+          ? 'Wedding Anniversary Wishes (திருமண நாள் வாழ்த்துக்கள்)'
+          : 'Birthday & Wedding Anniversary Wishes (பிறந்தநாள் & திருமண நாள் வாழ்த்துக்கள்)',
+      fileNamePrefix: isBirthdayOnly
+        ? 'Birthday_Wishes'
+        : isAnniversaryOnly
+          ? 'Anniversary_Wishes'
+          : 'Birthday_Anniversary_Wishes',
+      summary: `Total: ${data.length} | Birthdays: ${birthdayCount} | Anniversaries: ${anniversaryCount}`
+    };
+  };
+
   const handleExportCSV = () => {
     let csvContent = "\uFEFF"; // UTF-8 BOM for Excel Tamil and Unicode support
     
@@ -635,13 +654,12 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
           csvContent += `${idx + 1},"${item.member_no}","${name}","${item.blood_group}","${item.mobile}","${item.status}"\n`;
         });
       } else {
-        csvContent += "S.No,Occasion,Member ID,Member Name,Spouse Name,Company Name,Date,Days Left,Mobile No,Status\n";
+        // Birthday / Anniversary wishes: no Spouse Name, Days Left or Status columns
+        csvContent += "S.No,Occasion,Member ID,Member Name,Company Name,Date,Mobile No\n";
         data.forEach((item, idx) => {
-          const dl = getDaysLeft(item.occDate);
           const name = (item.nameTa || item.nameEn || '').replace(/"/g, '""');
-          const spouse = (item.spouseName || '-').replace(/"/g, '""');
           const company = (item.companyName || item.business_name || item.occupation || '-').replace(/"/g, '""');
-          csvContent += `${idx + 1},"${item.type}","${item.memberNo}","${name}","${spouse}","${company}","${item.dateLabel}",${dl},"${item.mobile}","Upcoming"\n`;
+          csvContent += `${idx + 1},"${item.type}","${item.memberNo}","${name}","${company}","${item.dateLabel}","${item.mobile}"\n`;
         });
       }
     }
@@ -658,20 +676,19 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
   };
 
   // Birthday & Anniversary (Occasion Listing) export -> Excel with company column
+  // Spouse Name, Days Left and Status columns are intentionally not exported.
   const handleExportOccasionsExcel = () => {
     const data = getReportData();
+    const meta = getOccasionExportMeta(data);
 
     const headers = [
       'S.No',
       'Occasion',
       'Member ID',
       'Member Name',
-      'Spouse Name',
       'Company Name',
       'Date',
-      'Days Left',
-      'Mobile No',
-      'Status'
+      'Mobile No'
     ];
 
     const rows = data.map((item, idx) => [
@@ -679,21 +696,22 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
       item.type === 'Birthday' ? 'Birthday (பிறந்தநாள்)' : 'Anniversary (திருமண நாள்)',
       item.memberNo || '',
       item.nameTa || item.nameEn || '',
-      item.spouseName || '-',
       item.companyName || item.business_name || item.occupation || '-',
       item.dateLabel || '',
-      getDaysLeft(item.occDate),
-      item.mobile || '',
-      'Upcoming'
+      item.mobile || ''
     ]);
 
     downloadExcel({
-      fileName: `Birthday_Anniversary_Report_${fromDate}_to_${toDate}`,
-      sheetName: 'Birthday & Anniversary',
-      title: `Birthday & Anniversary Report (${fromDate} to ${toDate})`,
+      fileName: `${meta.fileNamePrefix}_${fromDate}_to_${toDate}`,
+      sheetName: occasionType === 'Birthday'
+        ? 'Birthday Wishes'
+        : occasionType === 'Anniversary'
+          ? 'Anniversary Wishes'
+          : 'Birthday & Anniversary',
+      title: `${meta.scope} | ${fromDate} to ${toDate} | ${meta.summary}`,
       headers,
       rows,
-      textColumns: [2, 6, 8]
+      textColumns: [2, 5, 6]
     });
   };
 
@@ -841,9 +859,6 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
     }
     
     if (reportKey === 'occasions') {
-      const daysLeft = getDaysLeft(item.occDate);
-      const isToday = daysLeft === 0;
-      
       switch (colKey) {
         case 'sno': return idx + 1;
         case 'occasion':
@@ -860,7 +875,6 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
           );
         case 'member_no': return <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{item.memberNo}</span>;
         case 'name': return <span style={{ fontWeight: 700 }}>{language === 'ta' ? item.nameTa : item.nameEn}</span>;
-        case 'spouse_name': return item.spouseName;
         case 'company_name': return item.companyName || item.business_name || item.occupation || '-';
         case 'date':
           return (
@@ -868,21 +882,7 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
               <strong>{item.dateLabel}</strong> <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{item.subLabel}</span>
             </div>
           );
-        case 'days_left':
-          return isToday ? (
-            <span style={{ color: '#d32f2f', fontWeight: 800 }}>0<br/>({language === 'ta' ? 'இன்று' : 'Today'})</span>
-          ) : (
-            <strong style={{ color: daysLeft < 0 ? '#999' : 'inherit' }}>
-              {daysLeft} {daysLeft < 0 ? (language === 'ta' ? 'முடிந்தது' : '') : ''}
-            </strong>
-          );
         case 'mobile': return item.mobile;
-        case 'status':
-          return (
-            <span className={`badge ${isToday ? 'badge-success' : 'badge-warning'}`}>
-              {isToday ? (language === 'ta' ? 'இன்று' : 'Today') : (language === 'ta' ? 'வரவிருப்பது' : 'Upcoming')}
-            </span>
-          );
         case 'action':
           return (
             <div style={{ display: 'flex', gap: '4px' }} className="no-print">
@@ -1704,6 +1704,16 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
                       {selectedReportId === 7 && (language === 'ta' ? 'நிகழ்ச்சிப் பட்டியல்' : 'Occasion Listing')}
                       {selectedReportId === 10 && (language === 'ta' ? 'இரத்த வகை பட்டியல்' : 'Blood Group Donors Listing')}
                     </h4>
+                    {selectedReportId === 7 && (
+                      <span style={{ display: 'block', fontSize: '0.72rem', color: '#0d2c6c', fontWeight: 'bold' }}>
+                        {getOccasionExportMeta(reportData).scope} | {fromDate} to {toDate}
+                      </span>
+                    )}
+                    {selectedReportId === 7 && (
+                      <span style={{ display: 'block', fontSize: '0.7rem', color: '#555' }}>
+                        {getOccasionExportMeta(reportData).summary}
+                      </span>
+                    )}
                     <span style={{ fontSize: '0.75rem', color: '#555' }}>
                       Page {pageIdx + 1} of {totalPagesCount}
                     </span>

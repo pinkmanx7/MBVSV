@@ -899,21 +899,48 @@ const Reminders = ({ token }) => {
     alert(`Auto reminder settings saved: Offset: ${autoReminderDays}, Time: ${sendTime}, Channels: WhatsApp(${sendViaWhatsApp}), SMS(${sendViaSMS}), Call(${sendViaCall})`);
   };
 
+  // Clear scope / title / file name for the birthday & anniversary export menu
+  const getWishesExportMeta = (data = []) => {
+    const isBirthdayOnly = occasionType === 'Birthday';
+    const isAnniversaryOnly = occasionType === 'Anniversary';
+    const birthdayCount = data.filter(o => o.type === 'Birthday').length;
+    const anniversaryCount = data.filter(o => o.type === 'Anniversary').length;
+
+    return {
+      scope: isBirthdayOnly
+        ? 'Birthday Wishes (பிறந்தநாள் வாழ்த்துக்கள்)'
+        : isAnniversaryOnly
+          ? 'Wedding Anniversary Wishes (திருமண நாள் வாழ்த்துக்கள்)'
+          : 'Birthday & Wedding Anniversary Wishes (பிறந்தநாள் & திருமண நாள் வாழ்த்துக்கள்)',
+      fileNamePrefix: isBirthdayOnly
+        ? 'Birthday_Wishes'
+        : isAnniversaryOnly
+          ? 'Anniversary_Wishes'
+          : 'Birthday_Anniversary_Wishes',
+      sheetName: isBirthdayOnly
+        ? 'Birthday Wishes'
+        : isAnniversaryOnly
+          ? 'Anniversary Wishes'
+          : 'Birthday & Anniversary',
+      summary: `Total: ${data.length} | Birthdays: ${birthdayCount} | Anniversaries: ${anniversaryCount}`
+    };
+  };
+
   // Export listed birthday / anniversary wishes to Excel (.xls)
+  // Spouse Name, Days Left and Status columns are intentionally not exported.
   const handleExportExcel = () => {
     if (filteredOccasions.length === 0) return alert('No records to export!');
+
+    const meta = getWishesExportMeta(filteredOccasions);
 
     const headers = [
       'S.No',
       'Occasion',
       'Member ID',
       'Member Name',
-      'Spouse Name',
       'Company Name',
       'Date',
-      'Days Left',
-      'Mobile No',
-      'Status'
+      'Mobile No'
     ];
 
     const rows = filteredOccasions.map((o, index) => [
@@ -921,32 +948,31 @@ const Reminders = ({ token }) => {
       o.type === 'Birthday' ? 'Birthday (பிறந்தநாள்)' : 'Anniversary (திருமண நாள்)',
       o.memberNo || '',
       o.nameTa || o.nameEn || '',
-      o.spouseName || '-',
       o.companyName || '-',
       formatDateToDDMMYYYY(o.dateStr),
-      o.daysLeft === 0 ? '0 (இன்று / Today)' : o.daysLeft,
-      o.mobile || '',
-      o.status || ''
+      o.mobile || ''
     ]);
 
     downloadExcel({
-      fileName: `Birthday_Anniversary_Wishes_${fromDate}_to_${toDate}`,
-      sheetName: 'Birthday & Anniversary',
-      title: `Birthday & Anniversary Wishes Report (${formatDateToDDMMYYYY(fromDate)} to ${formatDateToDDMMYYYY(toDate)})`,
+      fileName: `${meta.fileNamePrefix}_${fromDate}_to_${toDate}`,
+      sheetName: meta.sheetName,
+      title: `${meta.scope} | ${formatDateToDDMMYYYY(fromDate)} to ${formatDateToDDMMYYYY(toDate)} | ${meta.summary}`,
       headers,
       rows,
       // Keep Member ID, Date and Mobile No as text so Excel does not mangle them
-      textColumns: [2, 6, 8]
+      textColumns: [2, 5, 6]
     });
   };
 
-  // Print report
+  // Print report (PDF)
+  // Spouse Name, Days Left and Status columns are intentionally not printed.
   const handlePrintReport = () => {
+    const meta = getWishesExportMeta(filteredOccasions);
     const printWindow = window.open('', '_blank');
     printWindow.document.write(`
       <html>
         <head>
-          <title>Birthdays & Marriage Anniversaries Listing</title>
+          <title>${meta.scope}</title>
           <style>
             body { font-family: sans-serif; padding: 20px; }
             h2 { color: #0d2c6c; text-align: center; }
@@ -959,7 +985,11 @@ const Reminders = ({ token }) => {
         </head>
         <body>
           <h2>${settings?.sangam_details?.name_ta || 'மெயின் பஜார் வியாபாரிகள் சங்கம், விருதுநகர்.'}</h2>
-          <h4>${occasionType === 'All' ? 'Birthdays & Marriage Anniversaries' : occasionType} Listing (${formatDateToDDMMYYYY(fromDate)} - ${formatDateToDDMMYYYY(toDate)})</h4>
+          <h4>${meta.scope}</h4>
+          <p style="text-align:center; color:#555; margin:4px 0 0 0; font-size:12px;">
+            ${formatDateToDDMMYYYY(fromDate)} - ${formatDateToDDMMYYYY(toDate)}<br>
+            ${meta.summary}
+          </p>
           <table>
             <thead>
               <tr>
@@ -967,27 +997,21 @@ const Reminders = ({ token }) => {
                 <th>Occasion</th>
                 <th>Member ID</th>
                 <th>Member Name</th>
-                <th>Spouse Name</th>
                 <th>Company Name</th>
                 <th>Date</th>
-                <th>Days Left</th>
                 <th>Mobile Number</th>
-                <th>Status</th>
               </tr>
             </thead>
             <tbody>
               ${filteredOccasions.map((o, idx) => `
                 <tr>
                   <td>${idx + 1}</td>
-                  <td>${o.type}</td>
+                  <td>${o.type === 'Birthday' ? 'Birthday (பிறந்தநாள்)' : 'Anniversary (திருமண நாள்)'}</td>
                   <td>${o.memberNo}</td>
                   <td>${o.nameEn} / ${o.nameTa}</td>
-                  <td>${o.spouseName}</td>
                   <td>${o.companyName || '-'}</td>
                   <td>${formatDateToDDMMYYYY(o.dateStr)}</td>
-                  <td>${o.daysLeft}</td>
                   <td>${o.mobile || '-'}</td>
-                  <td>${o.status}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -1344,20 +1368,17 @@ const Reminders = ({ token }) => {
                     <th style={{ padding: '8px', textAlign: 'left' }}>Occasion (வகை)</th>
                     <th style={{ padding: '8px' }}>Member ID (உறுப்பினர் ID)</th>
                     <th style={{ padding: '8px', textAlign: 'left' }}>Member Name (உறுப்பினரின் பெயர்)</th>
-                    <th style={{ padding: '8px', textAlign: 'left' }}>Spouse Name (கணவர் / மனைவி பெயர்)</th>
                     <th style={{ padding: '8px', textAlign: 'left' }}>Company Name (நிறுவனத்தின் பெயர்)</th>
                     <th style={{ padding: '8px', textAlign: 'left' }}>Date (தேதி)</th>
-                    <th style={{ padding: '8px' }}>Days Left (நாட்கள் மீதம்)</th>
                     <th style={{ padding: '8px' }}>Mobile No. (தொலைபேசி எண்)</th>
-                    <th style={{ padding: '8px' }}>Status (நிலை)</th>
                     <th style={{ padding: '8px' }}>Action (செயல்)</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr><td colSpan="11" style={{ padding: '25px', color: '#888' }}>Loading member database records...</td></tr>
+                    <tr><td colSpan="8" style={{ padding: '25px', color: '#888' }}>Loading member database records...</td></tr>
                   ) : paginatedOccasions.length === 0 ? (
-                    <tr><td colSpan="11" style={{ padding: '25px', color: '#888' }}>No occasions match this date filter and search query.</td></tr>
+                    <tr><td colSpan="8" style={{ padding: '25px', color: '#888' }}>No occasions match this date filter and search query.</td></tr>
                   ) : (
                     paginatedOccasions.map((o, idx) => {
                       const isSelected = selectedOccasion && selectedOccasion.id === o.id;
@@ -1382,7 +1403,6 @@ const Reminders = ({ token }) => {
                           </td>
                           <td style={{ padding: '8px' }}><span className="badge badge-secondary">{o.memberNo}</span></td>
                           <td style={{ padding: '8px', textAlign: 'left', fontWeight: 600 }}>{o.nameTa || o.nameEn}</td>
-                          <td style={{ padding: '8px', textAlign: 'left' }}>{o.spouseName}</td>
                           <td style={{ padding: '8px', textAlign: 'left', fontWeight: 500 }}>{o.companyName || '-'}</td>
                           <td style={{ padding: '8px', textAlign: 'left' }}>
                             <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -1390,24 +1410,7 @@ const Reminders = ({ token }) => {
                               <span style={{ fontSize: '0.68rem', color: '#666' }}>({o.day} {getMonthAbbr(o.month)})</span>
                             </div>
                           </td>
-                          <td style={{ padding: '8px' }}>
-                            <span style={{ 
-                              fontWeight: 800, 
-                              color: o.daysLeft === 0 ? '#d32f2f' : '#333'
-                            }}>
-                              {o.daysLeft === 0 ? '0 (இன்று)' : o.daysLeft}
-                            </span>
-                          </td>
                           <td style={{ padding: '8px' }}>{o.mobile || '-'}</td>
-                          <td style={{ padding: '8px' }}>
-                            <span className="badge" style={{ 
-                              backgroundColor: o.daysLeft === 0 ? '#e8f5e9' : '#e3f2fd', 
-                              color: o.daysLeft === 0 ? '#2e7d32' : '#1565c0',
-                              fontWeight: 800,
-                              padding: '3px 8px',
-                              borderRadius: '4px'
-                            }}>{o.daysLeft === 0 ? 'Today' : 'Upcoming'}</span>
-                          </td>
                           <td style={{ padding: '8px' }} onClick={(e) => e.stopPropagation()}>
                             <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
                               <button 
