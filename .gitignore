@@ -1,10 +1,52 @@
+# ---------- Dependencies ----------
 node_modules/
+client/node_modules/
+client/node-modules/
+node-modules/
+SangamMobile/node_modules/
 SangamMobile/platforms/
 SangamMobile/plugins/
-SangamMobile/node_modules/
 SangamMobile/www/nodejs-project/
+
+# ---------- Build / packaged output ----------
+/dist/
+sangam_final/
+*.exe
+*.exe.bak
+*.exe.prev
+*.rar
 *.zip
 *.apk
-*.exe
 *.keystore
 release-signing.properties
+
+# ---------- Runtime data (contains personal information) ----------
+database.sqlite
+database.sqlite.bak
+*.sqlite
+*.sqlite.bak
+*.db
+backups/
+uploads/*
+!uploads/*theme*.jpg
+!uploads/.gitkeep
+
+# ---------- Environment / secrets ----------
+.env
+.env.local
+*.log
+
+# ---------- Editor / OS ----------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Local documentation screenshots ----------
+IMG/
+*.node
+
+# Generated at runtime by server.js
+select_file.ps1
+select_folder.ps1
