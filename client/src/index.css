@@ -464,7 +464,7 @@ select.form-control option {
 }
 
 .btn-primary {
-  background-color: var(--primary);
+  background-color: var(--primary-strong);
   color: #fff;
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.24);
 }

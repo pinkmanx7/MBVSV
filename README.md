@@ -199,3 +199,23 @@ repository has been set to **private**. If you want to publish the source:
 ## License
 
 Internal use by Virudhunagar Main Bazaar Viyabarigal Sangam.
+
+---
+
+## Downloads — v1.0.0 (system edition)
+
+- **Windows system app:** <https://github.com/pinkmanx7/MBVSV/releases/tag/system-v1.0.0>
+  - `SANGAM-v1.0.0.exe`
+  - `MBVSV-System-Data-v1.0.0.zip` (database + uploads)
+- **Android phone app:** <https://github.com/pinkmanx7/MBVSV/releases/tag/android-v1.0.0>
+  - `MBVSV-Sangam-Android.apk`
+- **Source branches:** `system-ver` (this branch) · `android-ver` (Android project)
+
+The system app remains a local Node/Express + SQLite application. Extract the system data zip
+beside `SANGAM-v1.0.0.exe` so the existing member/fee data is picked up.
+
+### System data in this branch
+
+`system-data/` contains the current `database.sqlite` and `uploads/` used for release
+`system-v1.0.0`. Copy them beside `SANGAM-v1.0.0.exe` when installing manually.
+The same data is attached to the release as `MBVSV-System-Data-v1.0.0.zip`.
