@@ -1,221 +1,162 @@
-# MBVSV — Sangam Management System
+# MBVSV Sangam — Android Edition
 
-**Virudhunagar Main Bazaar Viyabarigal Sangam** — a bilingual (Tamil / English) desktop + web
-association management system.
+Offline Android app for the **Virudhunagar Main Bazaar Viyabarigal Sangam Management System**.
+It is the PC application running on the phone: the same React UI, the same Express API and the
+same SQLite data, with no PC or internet connection required after install.
 
-The app runs as a local web server (`Node.js + Express + SQLite`) with a React (Vite) frontend.
-The same code can be packaged as a single Windows `.exe` with `pkg`.
+## Installable APK
 
-> [!IMPORTANT]
-> This repository manages personal member data and **must stay private**. Never commit
-> `database.sqlite`, uploaded member photos, backups, or exported reports — they contain personal
-> information. These paths are ignored by `.gitignore` and were removed from the Git history.
+- **`MBVSV-Sangam-Android.apk`** — signed release APK, 113 MB
+- Package: `com.mbvsv.sangam`
+- Version: `1.0.0`
+- Architectures: `arm64-v8a` (modern phones/tablets) + `x86_64` (emulator/testing)
+- Minimum Android: 7.0 (API 24)
+- Target Android: 12 (API 32)
 
----
+Install by copying the APK to the phone and opening it, or:
 
-## Features
+```bash
+adb install -r MBVSV-Sangam-Android.apk
+```
 
-- Member directory with photos, family details, Aadhaar, blood group, business details
-- Fee collection, receipts, payments ledger and pending-fee reports
-- Birthday / marriage anniversary reminders and greeting-card generator
-- Events management with printable event reports
-- Reports dashboard (member details, fee collection, occasions, blood donors, etc.)
-- Association executives / designation management and ID cards
-- Backup & restore of the SQLite database
-- Users, roles, granular permissions and audit trail
+Default login is the same as the PC app: **admin / admin123** (change it from
+Settings → User & Role Permissions).
+
+## What is included
+
+All PC modules and modes are present because the Android app runs the existing backend and UI:
+
+- Member directory, photos, family/Aadhaar/business details, OCR form import
+- Fee collection, receipts, pending fees, payments ledger
+- Birthday and marriage-anniversary reminders, greeting cards
+- Events and printable event reports
+- Reports dashboard (member, fee, occasion, blood donor, etc.)
+- Association executives, designations and ID cards
+- Backup / restore (app-private backup folder)
+- Users, roles, permissions and audit trail
 - Tamil / English UI and light / dark theme
-- Excel/CSV export
+- Excel/CSV export, PDF/print, photo/file picker
+- All existing member, fee, setting and executive data (seeded from the PC database)
 
----
+## How it works
 
-## Requirements
+```
+Android WebView (React UI)
+        │  HTTP on 127.0.0.1:5050
+        ▼
+Express API (existing server.js, Node.js Mobile runtime)
+        │
+        ▼
+SQLite (sql.js/WASM) ──► app-private database file
+```
 
-- **Node.js 20.19 or newer** (Node 22 LTS recommended) — <https://nodejs.org>
-- npm 10+
-- Windows, Linux or macOS for the web version (the native folder-picker / `pkg` desktop build is
-  Windows-only)
+- The Node.js server is embedded with **Node.js for Mobile Apps**.
+- `sqlite3` is replaced by a small `node_modules/sqlite3` shim that implements the
+  node-sqlite3 driver API over `sql.js`. The PC `db.js`/`server.js` logic is unchanged.
+- On first launch the app copies the bundled seed database and uploads into its private
+  data directory. Later launches continue with the user's own data.
+- On-device data path: `/data/data/com.mbvsv.sangam/files/data/`
+  (`database.sqlite`, `uploads/`, `backups/`).
+- The Android source also keeps a readable seed copy in **`app-data/`** in this project.
+  That is the folder used to build the APK's seed data.
 
----
+## Mobile-specific additions
 
-## Quick start
+- Responsive phone layout with a slide-out navigation drawer.
+- Login is always shown before the application interface.
+- `window.print()` is routed to the Android print service.
+- Blob exports are intercepted and saved to `Downloads/Sangam/` using MediaStore.
+- Native Android file picker is used for member photos and import files.
+- Cleartext localhost traffic is explicitly allowed only for the embedded server.
+
+## Rebuilding
+
+Prerequisites in this folder:
+
+- `tools/jdk-17.0.21.1+2` (JDK 17)
+- `tools/sdk` (Android SDK 32, build-tools 32.0.0, NDK 25.1.8937393, CMake)
+- `/d/gradle-7.4.2` (Gradle 7.4.2)
+- `SangamMobile/` Cordova project with `nodejs-mobile-cordova`
+
+Commands:
 
 ```bash
-# 1. Install backend dependencies
-npm install
+export JAVA_HOME="D:/Git/MBVSV Apk/tools/jdk-17.0.21.1+2"
+export ANDROID_HOME="D:/Git/MBVSV Apk/tools/sdk"
+export PATH="/d/gradle-7.4.2/bin:$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 
-# 2. Install frontend dependencies (first time only)
-npm run install:client
+# regenerate the embedded Node project + seed from app-data/
+node build-android-assets.mjs
 
-# 3. Build the frontend
-npm run build
+cd SangamMobile
+# Cordova CLI must run on Node 18 in this setup
+/tmp/node18/node-v18.20.8-win-x64/node.exe \
+  "D:/Git/MBVSV Apk/node_modules/cordova/bin/cordova" \
+  build android --release -- --packageType=apk
 
-# 4. Start the server
-npm start
+cp platforms/android/app/build/outputs/apk/release/app-release.apk \
+   "D:/Git/MBVSV Apk/MBVSV-Sangam-Android.apk"
 ```
 
-Open <http://localhost:5050>.
+### Updating the bundled data
 
-On first start the server automatically creates `database.sqlite` and seeds a default admin user.
+1. Replace `app-data/database.sqlite` and/or `app-data/uploads/` with newer data.
+2. Run `node build-android-assets.mjs`.
+3. Bump `version`/`android-versionCode` in `SangamMobile/config.xml`.
+4. Rebuild the APK.
 
-**Default login**
+On an already-installed app, existing on-device data is preserved. To force the new seed
+database to be used, clear the app's storage or uninstall/reinstall (this deletes on-device
+changes).
 
-| Username | Password   |
-| -------- | ---------- |
-| `admin`  | `admin123` |
+## Signing
 
-> Change the password immediately from **Settings → Permissions**.
+The release APK is signed with `sangam-release.keystore`.
 
-### One-command setup
+- Keystore: `sangam-release.keystore`
+- Alias: `sangam`
+- Store/key password: `Sangam@2026`
+- Signing config: `SangamMobile/platforms/android/app/release-signing.properties`
+
+Keep this keystore safe. Every future update must be signed with the same key.
+
+## Verified on Android 12 x86_64 emulator
+
+- Login gate appears before the app.
+- Embedded Node server starts and the seeded database loads (271 members, 19 fee records).
+- Members, fees, reminders, reports and settings load from the embedded API.
+- New records persist across app restarts.
+- Dark mode / light mode render correctly.
+- Android print dialog opens from `window.print()`.
+- Blob exports save to `Downloads/Sangam/`.
+- Backup create/list/restore works inside app-private storage, and the server stays up after restore.
+- File picker is provided by the Cordova WebView engine.
+
+---
+
+## Android source branch (`android-ver`)
+
+This branch is the source snapshot for the Android release. Layout:
+
+| Path | Purpose |
+| --- | --- |
+| `SangamMobile/` | Cordova Android project (config + splash) |
+| `app-data/` | Seed database, uploads and backups |
+| `prototype/` | Backend package + `sqlite3` WASM shim |
+| `frontend-dist/` | Built React UI copied into the Android app |
+| `android-mobile.css` | Phone drawer and responsive layout rules |
+| `android-overrides/` | `MainActivity.java` + Gradle overrides |
+| `build-android-assets.mjs` | Generates the embedded Node project |
+
+Rebuild:
 
 ```bash
-npm run setup   # install backend + frontend deps and build the client
-npm start
+cd prototype && npm install
+cd ..
+node build-android-assets.mjs
+cd SangamMobile
+cordova platform add android@11.0.0
+cordova plugin add nodejs-mobile-cordova@0.4.3
+# apply android-overrides/MainActivity.java and build-extras.gradle
+cordova build android --release -- --packageType=apk
 ```
-
-### Windows launcher
-
-Double-click `run.bat`. It installs dependencies / builds the client if needed, starts the
-server and opens it in Microsoft Edge app mode.
-
----
-
-## Configuration
-
-Copy `.env.example` to `.env` and adjust as needed:
-
-```ini
-PORT=5050
-JWT_SECRET=replace-with-a-long-random-secret
-```
-
-`JWT_SECRET` falls back to a built-in development value when unset — **always set it** if the app
-is reachable by anyone other than you.
-
----
-
-## Project structure
-
-```
-MBVSV/
-├── server.js                  Express API + static frontend server
-├── db.js                      Knex/SQLite schema, seed data and migrations
-├── package.json               Backend dependencies and scripts
-├── run.bat                    Windows launcher (node-based)
-├── .env.example               Environment template
-├── BACKUP-SPEC.md             RAR 5.x solid-archive snapshot & restore spec
-├── fix_member_numbers.js      Utility to renumber member_no sequentially to match S.No
-├── convert_tamil_to_english.js Utility to normalize Tamil-script names & clean orphans
-├── client/                    React + Vite frontend
-│   ├── src/pages/             Application screens
-│   ├── src/components/        Layout, header and sidebar
-│   ├── src/context/           Tamil/English + theme context
-│   ├── src/utils/             Shared helpers (memberId, exportExcel)
-│   └── dist/                  Production build served by server.js
-├── uploads/                   Runtime uploads (only theme images are tracked)
-└── backups/                   Runtime database backups (ignored)
-```
-
-Runtime data created at startup and **not** tracked by git:
-
-- `database.sqlite` — main database
-- `backups/` — database backups
-- `uploads/` — member photos and custom templates
-
----
-
-## Available scripts
-
-| Command                | Description                                      |
-| ---------------------- | ------------------------------------------------ |
-| `npm start`            | Start the Express server on port 5050            |
-| `npm run build`        | Build the React frontend into `client/dist`      |
-| `npm run install:client` | Install frontend dependencies                  |
-| `npm run setup`        | Install everything and build the frontend        |
-
-Frontend-only commands (from `client/`): `npm run dev`, `npm run build`, `npm run lint`.
-
----
-
-## Data & backup
-
-- Every start runs safe schema migrations in `db.js`; existing data is preserved.
-- Use **Backup & Restore** in the app to copy the database to a folder of your choice.
-- See [BACKUP-SPEC.md](BACKUP-SPEC.md) for creating and restoring full deployable RAR 5.x solid-archive snapshots (`sangam_final_<YYYY-MM-DD>.rar`).
-- Maintenance scripts (both auto-backup to `backups/` before modifying `database.sqlite`):
-  - `node fix_member_numbers.js [path/to/database.sqlite]` — renumbers `member_no` (`MBVS-0001`, …) to match directory `S.No` and saves a JSON mapping.
-  - `node convert_tamil_to_english.js [path/to/database.sqlite] [--dry-run]` — normalizes Tamil-script member/business names to English and deactivates orphaned executive assignments.
-- Keep `database.sqlite`, `uploads/` and `backups/` private — they are intentionally ignored by
-  git.
-
----
-
-## Recent updates
-
-- **Canonical Member ID & S.No sync**: `client/src/utils/memberId.js` (`formatMemberNo`, `getMemberSno`) derives `S.No` directly from `member_no` across Members, Reminders, Reports, and Special Days, while `server.js` (`getMaxMemberNumber`) ensures new and bulk-uploaded members continue sequentially from the highest existing number.
-- **Focused birthday & anniversary reports**: Trimmed Birthday and Anniversary report tables/exports in `Reports.jsx` to wishes-relevant columns.
-- **Theme & login UX**: Pre-paint `data-theme` initialization in `client/src/main.jsx`, CSS variable theming across `index.css`, `Header.jsx`, `Sidebar.jsx`, and `Login.jsx`, and an enforced login gate on app startup in `client/src/App.jsx`.
-- **Snapshot & repair tooling**: Added `BACKUP-SPEC.md`, `fix_member_numbers.js`, and `convert_tamil_to_english.js`.
-
----
-
-## Packaging a Windows executable (optional)
-
-The app supports `pkg` (`process.pkg` branches in `server.js` / `db.js`):
-
-```bash
-npm install -g pkg
-pkg server.js --targets node20-win-x64 --output SANGAM.exe
-```
-
-Place `database.sqlite`, `uploads/`, `client/dist/`, `select_file.ps1` and `select_folder.ps1`
-next to the generated executable, or let the app create them on first launch.
-
----
-
-## Troubleshooting
-
-| Problem | Fix |
-| ------- | --- |
-| `EADDRINUSE :::5050` | Another instance is running. Close it or set a different `PORT` in `.env`. |
-| Blank page at `localhost:5050` | `client/dist` is missing — run `npm run build`. |
-| `Cannot find module ...` | Run `npm install` (and `npm run install:client`). |
-| Login fails after restoring a backup | Restart the server after a restore. |
-| PowerShell folder picker does not open | Run the server on Windows, or use the built-in folder browser in the app. |
-
----
-
-## Publishing this repository safely
-
-The history was rewritten to remove the database, backups, screenshots and uploaded photos.
-Unreachable old commits can still be cached by GitHub for a while even after a force-push, so the
-repository has been set to **private**. If you want to publish the source:
-
-1. Confirm that `git log --all --name-only` contains no `database.sqlite`, `backups/`, `IMG/`
-   or personal `uploads/` files.
-2. Delete the existing GitHub repository and create a fresh one, then push this clean history
-   (`git push -u origin main`). Alternatively, ask GitHub Support to purge unreachable objects.
-3. Only then change the repository visibility back to public.
-
-## License
-
-Internal use by Virudhunagar Main Bazaar Viyabarigal Sangam.
-
----
-
-## Downloads — v1.0.0 (system edition)
-
-- **Windows system app:** <https://github.com/pinkmanx7/MBVSV/releases/tag/system-v1.0.0>
-  - `SANGAM-v1.0.0.exe`
-  - `MBVSV-System-Data-v1.0.0.zip` (database + uploads)
-- **Android phone app:** <https://github.com/pinkmanx7/MBVSV/releases/tag/android-v1.0.0>
-  - `MBVSV-Sangam-Android.apk`
-- **Source branches:** `system-ver` (this branch) · `android-ver` (Android project)
-
-The system app remains a local Node/Express + SQLite application. Extract the system data zip
-beside `SANGAM-v1.0.0.exe` so the existing member/fee data is picked up.
-
-### System data in this branch
-
-`system-data/` contains the current `database.sqlite` and `uploads/` used for release
-`system-v1.0.0`. Copy them beside `SANGAM-v1.0.0.exe` when installing manually.
-The same data is attached to the release as `MBVSV-System-Data-v1.0.0.zip`.

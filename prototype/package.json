@@ -1,0 +1,16 @@
+{
+  "name": "sangam-android-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.3",
+    "knex": "^2.5.1",
+    "sql.js": "^1.8.0",
+    "sqlite3": "file:./sqlite3-shim",
+    "xlsx": "^0.18.5"
+  }
+}

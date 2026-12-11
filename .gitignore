@@ -3,6 +3,10 @@ node_modules/
 client/node_modules/
 client/node-modules/
 node-modules/
+SangamMobile/node_modules/
+SangamMobile/platforms/
+SangamMobile/plugins/
+SangamMobile/www/nodejs-project/
 
 # ---------- Build / packaged output ----------
 /dist/
@@ -11,6 +15,10 @@ sangam_final/
 *.exe.bak
 *.exe.prev
 *.rar
+*.zip
+*.apk
+*.keystore
+release-signing.properties
 
 # ---------- Runtime data (contains personal information) ----------
 database.sqlite
