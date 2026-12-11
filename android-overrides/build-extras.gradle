@@ -1,0 +1,20 @@
+ext.cdvBuildMultipleApks = false
+
+android {
+    defaultConfig {
+        minSdkVersion 24
+        targetSdkVersion 32
+        ndk {
+            abiFilters "arm64-v8a", "x86_64"
+        }
+    }
+    sourceSets {
+        main {
+            jniLibs.srcDirs += 'libs/cdvnodejsmobile/libnode/bin/'
+        }
+    }
+    packagingOptions {
+        pickFirst 'lib/arm64-v8a/libnode.so'
+        pickFirst 'lib/x86_64/libnode.so'
+    }
+}

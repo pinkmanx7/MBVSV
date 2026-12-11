@@ -1,0 +1,10 @@
+node_modules/
+SangamMobile/platforms/
+SangamMobile/plugins/
+SangamMobile/node_modules/
+SangamMobile/www/nodejs-project/
+*.zip
+*.apk
+*.exe
+*.keystore
+release-signing.properties
