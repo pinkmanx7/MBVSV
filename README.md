@@ -213,3 +213,9 @@ Internal use by Virudhunagar Main Bazaar Viyabarigal Sangam.
 
 The system app remains a local Node/Express + SQLite application. Extract the system data zip
 beside `SANGAM-v1.0.0.exe` so the existing member/fee data is picked up.
+
+### System data in this branch
+
+`system-data/` contains the current `database.sqlite` and `uploads/` used for release
+`system-v1.0.0`. Copy them beside `SANGAM-v1.0.0.exe` when installing manually.
+The same data is attached to the release as `MBVSV-System-Data-v1.0.0.zip`.
