@@ -97,18 +97,22 @@ is reachable by anyone other than you.
 
 ```
 MBVSV/
-├── server.js              Express API + static frontend server
-├── db.js                  Knex/SQLite schema, seed data and migrations
-├── package.json           Backend dependencies and scripts
-├── run.bat                Windows launcher (node-based)
-├── .env.example           Environment template
-├── client/                React + Vite frontend
-│   ├── src/pages/         Application screens
-│   ├── src/components/    Layout, header and sidebar
-│   ├── src/context/       Tamil/English + theme context
-│   └── dist/              Production build served by server.js
-├── uploads/               Runtime uploads (only theme images are tracked)
-└── backups/               Runtime database backups (ignored)
+├── server.js                  Express API + static frontend server
+├── db.js                      Knex/SQLite schema, seed data and migrations
+├── package.json               Backend dependencies and scripts
+├── run.bat                    Windows launcher (node-based)
+├── .env.example               Environment template
+├── BACKUP-SPEC.md             RAR 5.x solid-archive snapshot & restore spec
+├── fix_member_numbers.js      Utility to renumber member_no sequentially to match S.No
+├── convert_tamil_to_english.js Utility to normalize Tamil-script names & clean orphans
+├── client/                    React + Vite frontend
+│   ├── src/pages/             Application screens
+│   ├── src/components/        Layout, header and sidebar
+│   ├── src/context/           Tamil/English + theme context
+│   ├── src/utils/             Shared helpers (memberId, exportExcel)
+│   └── dist/                  Production build served by server.js
+├── uploads/                   Runtime uploads (only theme images are tracked)
+└── backups/                   Runtime database backups (ignored)
 ```
 
 Runtime data created at startup and **not** tracked by git:
@@ -136,8 +140,21 @@ Frontend-only commands (from `client/`): `npm run dev`, `npm run build`, `npm ru
 
 - Every start runs safe schema migrations in `db.js`; existing data is preserved.
 - Use **Backup & Restore** in the app to copy the database to a folder of your choice.
+- See [BACKUP-SPEC.md](BACKUP-SPEC.md) for creating and restoring full deployable RAR 5.x solid-archive snapshots (`sangam_final_<YYYY-MM-DD>.rar`).
+- Maintenance scripts (both auto-backup to `backups/` before modifying `database.sqlite`):
+  - `node fix_member_numbers.js [path/to/database.sqlite]` — renumbers `member_no` (`MBVS-0001`, …) to match directory `S.No` and saves a JSON mapping.
+  - `node convert_tamil_to_english.js [path/to/database.sqlite] [--dry-run]` — normalizes Tamil-script member/business names to English and deactivates orphaned executive assignments.
 - Keep `database.sqlite`, `uploads/` and `backups/` private — they are intentionally ignored by
   git.
+
+---
+
+## Recent updates
+
+- **Canonical Member ID & S.No sync**: `client/src/utils/memberId.js` (`formatMemberNo`, `getMemberSno`) derives `S.No` directly from `member_no` across Members, Reminders, Reports, and Special Days, while `server.js` (`getMaxMemberNumber`) ensures new and bulk-uploaded members continue sequentially from the highest existing number.
+- **Focused birthday & anniversary reports**: Trimmed Birthday and Anniversary report tables/exports in `Reports.jsx` to wishes-relevant columns.
+- **Theme & login UX**: Pre-paint `data-theme` initialization in `client/src/main.jsx`, CSS variable theming across `index.css`, `Header.jsx`, `Sidebar.jsx`, and `Login.jsx`, and an enforced login gate on app startup in `client/src/App.jsx`.
+- **Snapshot & repair tooling**: Added `BACKUP-SPEC.md`, `fix_member_numbers.js`, and `convert_tamil_to_english.js`.
 
 ---
 

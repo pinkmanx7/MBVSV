@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { formatMemberNo, getMemberSno } from '../utils/memberId';
 import { 
   Gift, 
   Heart, 
@@ -304,13 +305,13 @@ const SpecialDays = ({ token }) => {
                           {isChecked ? <CheckSquare size={18} style={{ color: 'var(--primary)' }} /> : <Square size={18} />}
                         </button>
                       </td>
-                      <td>{idx + 1}</td>
+                      <td>{getMemberSno(member.member_no, idx)}</td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                           <span style={{ fontWeight: 700 }}>
                             {language === 'ta' ? member.name_ta : member.name_en}
                           </span>
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{member.member_no}</span>
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{formatMemberNo(member.member_no, getMemberSno(member.member_no, idx))}</span>
                         </div>
                       </td>
                       <td>{member.mobile}</td>

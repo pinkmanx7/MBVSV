@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { downloadExcel } from '../utils/exportExcel';
+import { formatMemberNo, getMemberSno } from '../utils/memberId';
 import { 
   FileText, 
   Download, 
@@ -350,7 +351,7 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
     const occasions = [];
     const refYear = fromDateObj.getFullYear();
 
-    members.forEach(m => {
+    members.forEach((m, memberIndex) => {
       if (m.dob) {
         const parts = m.dob.split('-');
         if (parts.length === 3) {
@@ -362,7 +363,8 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
           occasions.push({
             id: `bday-${m.id}`,
             memberId: m.id,
-            memberNo: m.member_no,
+            sno: getMemberSno(m.member_no, memberIndex),
+            memberNo: formatMemberNo(m.member_no, memberIndex + 1),
             nameTa: m.name_ta,
             nameEn: m.name_en,
             spouseName: m.spouse_name_ta || m.spouse_name_en || m.spouse_name || '-',
@@ -388,7 +390,8 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
           occasions.push({
             id: `ann-${m.id}`,
             memberId: m.id,
-            memberNo: m.member_no,
+            sno: getMemberSno(m.member_no, memberIndex),
+            memberNo: formatMemberNo(m.member_no, memberIndex + 1),
             nameTa: m.name_ta,
             nameEn: m.name_en,
             spouseName: m.spouse_name_ta || m.spouse_name_en || m.spouse_name || '-',
@@ -659,7 +662,7 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
         data.forEach((item, idx) => {
           const name = (item.nameTa || item.nameEn || '').replace(/"/g, '""');
           const company = (item.companyName || item.business_name || item.occupation || '-').replace(/"/g, '""');
-          csvContent += `${idx + 1},"${item.type}","${item.memberNo}","${name}","${company}","${item.dateLabel}","${item.mobile}"\n`;
+          csvContent += `${item.sno},"${item.type}","${item.memberNo}","${name}","${company}","${item.dateLabel}","${item.mobile}"\n`;
         });
       }
     }
@@ -691,8 +694,8 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
       'Mobile No'
     ];
 
-    const rows = data.map((item, idx) => [
-      idx + 1,
+    const rows = data.map(item => [
+      item.sno,
       item.type === 'Birthday' ? 'Birthday (பிறந்தநாள்)' : 'Anniversary (திருமண நாள்)',
       item.memberNo || '',
       item.nameTa || item.nameEn || '',
@@ -860,7 +863,7 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
     
     if (reportKey === 'occasions') {
       switch (colKey) {
-        case 'sno': return idx + 1;
+        case 'sno': return item.sno || idx + 1;
         case 'occasion':
           return (
             <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>

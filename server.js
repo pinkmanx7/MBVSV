@@ -219,6 +219,25 @@ app.put('/api/users/:id', authenticateToken, async (req, res) => {
 });
 
 // --- 3. MEMBER ROUTING ---
+const MEMBER_NO_PREFIX = 'MBVS-';
+
+// Highest numeric suffix currently used by any member, e.g. 'MBVS-0273' -> 273.
+// New members continue from here so the member number always equals the
+// serial number (S.No) shown in the members directory.
+async function getMaxMemberNumber(conn = db) {
+  const rows = await conn('members').select('member_no');
+  let max = 0;
+  rows.forEach(row => {
+    const match = String(row.member_no || '').match(/(\d+)\s*$/);
+    if (match) max = Math.max(max, parseInt(match[1], 10));
+  });
+  return max;
+}
+
+function formatMemberNumber(num) {
+  return `${MEMBER_NO_PREFIX}${String(num).padStart(4, '0')}`;
+}
+
 app.get('/api/members', authenticateToken, async (req, res) => {
   const { search, status, bloodGroup, membershipType } = req.query;
   try {
@@ -278,8 +297,7 @@ app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
     // Start knex transaction
     await db.transaction(async trx => {
       // Find current max member number for auto-generation fallback
-      const countData = await trx('members').count('id as cnt').first();
-      let nextNum = (countData.cnt || 0) + 1;
+      let nextNum = (await getMaxMemberNumber(trx)) + 1;
 
       for (const row of rows) {
         // Normalize keys (remove spaces, lowercase)
@@ -300,11 +318,14 @@ app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
         // Member No
         let memberNo = String(normalizedRow.no || normalizedRow.serial_no || normalizedRow.member_no || '').trim();
         if (!memberNo) {
-          memberNo = `MBVS-${String(nextNum).padStart(4, '0')}`;
+          memberNo = formatMemberNumber(nextNum);
           nextNum++;
-        } else if (/^\d+$/.test(memberNo)) {
+        } else {
           // If it's a pure number, pad it
-          memberNo = `MBVS-${memberNo.padStart(4, '0')}`;
+          if (/^\d+$/.test(memberNo)) memberNo = formatMemberNumber(parseInt(memberNo, 10));
+          // Keep the auto counter ahead of numbers supplied in the sheet
+          const supplied = memberNo.match(/(\d+)\s*$/);
+          if (supplied) nextNum = Math.max(nextNum, parseInt(supplied[1], 10) + 1);
         }
 
         // WhatsApp
@@ -394,11 +415,13 @@ app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
 app.post('/api/members', authenticateToken, async (req, res) => {
   const memberData = req.body;
   try {
-    // Generate Member Number if empty
+    // Generate Member Number if empty - always one more than the highest
+    // existing number so it stays in sync with the S.No in the directory.
     if (!memberData.member_no) {
-      const countData = await db('members').count('id as cnt').first();
-      const nextNum = (countData.cnt || 0) + 1;
-      memberData.member_no = `MBVS-${String(nextNum).padStart(4, '0')}`;
+      const nextNum = (await getMaxMemberNumber()) + 1;
+      memberData.member_no = formatMemberNumber(nextNum);
+    } else if (/^\d+$/.test(String(memberData.member_no).trim())) {
+      memberData.member_no = formatMemberNumber(parseInt(String(memberData.member_no).trim(), 10));
     }
 
     const computedSpouseName = memberData.marital_status === 'Married'

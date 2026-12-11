@@ -14,6 +14,10 @@ import Settings from './pages/Settings';
 import Payments from './pages/Payments';
 import AssociationExecutives from './pages/AssociationExecutives';
 
+// Security / UX requirement: the application must always present the login
+// gate before the interface. A previous browser session must not skip it.
+localStorage.removeItem('sangam_token');
+localStorage.removeItem('sangam_user');
 
 const AppContent = () => {
   const { t } = useLanguage();

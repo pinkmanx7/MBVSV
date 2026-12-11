@@ -228,8 +228,8 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
                   position: 'absolute',
                   top: '110%',
                   right: 0,
-                  backgroundColor: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  backgroundColor: 'var(--surface)',
+                  border: '1px solid var(--border)',
                   borderRadius: '8px',
                   boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
                   width: '180px',
@@ -253,10 +253,10 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    color: '#334155',
+                    color: 'var(--text)',
                     fontFamily: 'inherit'
                   }}
-                  onMouseEnter={(e) => e.target.style.backgroundColor = '#f1f5f9'}
+                  onMouseEnter={(e) => e.target.style.backgroundColor = 'var(--surface-2)'}
                   onMouseLeave={(e) => e.target.style.backgroundColor = 'transparent'}
                 >
                   ⚙️ Settings / அமைப்புகள்
@@ -275,15 +275,15 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    color: '#334155',
+                    color: 'var(--text)',
                     fontFamily: 'inherit'
                   }}
-                  onMouseEnter={(e) => e.target.style.backgroundColor = '#f1f5f9'}
+                  onMouseEnter={(e) => e.target.style.backgroundColor = 'var(--surface-2)'}
                   onMouseLeave={(e) => e.target.style.backgroundColor = 'transparent'}
                 >
                   🔑 Change Password / கடவுச்சொல்
                 </button>
-                <div style={{ borderTop: '1px solid #e2e8f0', margin: '4px 0' }} />
+                <div style={{ borderTop: '1px solid var(--border)', margin: '4px 0' }} />
                 <button
                   onClick={() => {
                     setShowDropdown(false);
@@ -298,11 +298,11 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    color: '#ef4444',
+                    color: 'var(--danger)',
                     fontWeight: 'bold',
                     fontFamily: 'inherit'
                   }}
-                  onMouseEnter={(e) => e.target.style.backgroundColor = '#fef2f2'}
+                  onMouseEnter={(e) => e.target.style.backgroundColor = 'var(--danger-light)'}
                   onMouseLeave={(e) => e.target.style.backgroundColor = 'transparent'}
                 >
                   🚪 Logout / வெளியேறு
@@ -360,7 +360,7 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             <span style={{
               fontSize: '0.55rem',
-              color: '#0d2c6c',
+              color: 'var(--brand-navy)',
               fontWeight: 700,
               letterSpacing: '1px',
               marginBottom: '2px'
@@ -370,7 +370,7 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
             <h1 style={{
               fontFamily: "'Mukta Malar', 'Inter', sans-serif",
               fontSize: '1.45rem',
-              color: '#d32f2f', // Rich Red Title from Screenshot
+              color: 'var(--brand-red)', // Rich Red Title from Screenshot
               fontWeight: 800,
               lineHeight: 1.25,
               textShadow: '0.5px 0.5px 0px rgba(0,0,0,0.1)'
@@ -381,7 +381,7 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
             </h1>
             <span style={{
               fontSize: '0.85rem',
-              color: '#0d2c6c',
+              color: 'var(--brand-navy)',
               fontWeight: 700,
               marginTop: '2px'
             }}>
@@ -402,13 +402,13 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
             padding: '8px 16px',
             textAlign: 'center',
             minWidth: '150px',
-            backgroundColor: 'rgba(255,255,255,0.9)',
-            border: '1px solid rgba(13, 44, 108, 0.15)'
+            backgroundColor: 'var(--surface)',
+            border: '1px solid var(--border)'
           }}>
-            <div style={{ fontSize: '0.65rem', color: '#0d2c6c', fontWeight: 700 }}>
+            <div style={{ fontSize: '0.65rem', color: 'var(--brand-navy)', fontWeight: 700 }}>
               {t('regNo')}
             </div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#d32f2f', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--brand-red)', marginTop: '2px' }}>
               {settings?.sangam_details?.reg_no || '175/2020'}
             </div>
           </div>
@@ -418,13 +418,13 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
             padding: '8px 16px',
             textAlign: 'center',
             minWidth: '150px',
-            backgroundColor: 'rgba(255,255,255,0.9)',
-            border: '1px solid rgba(13, 44, 108, 0.15)'
+            backgroundColor: 'var(--surface)',
+            border: '1px solid var(--border)'
           }}>
-            <div style={{ fontSize: '0.65rem', color: '#0d2c6c', fontWeight: 700 }}>
+            <div style={{ fontSize: '0.65rem', color: 'var(--brand-navy)', fontWeight: 700 }}>
               {t('finYear')}
             </div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#d32f2f', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--brand-red)', marginTop: '2px' }}>
               {settings?.financial_year?.current_fy || '2024 - 2025'}
             </div>
           </div>
@@ -438,10 +438,10 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
                 padding: '8px 16px',
                 textAlign: 'center',
                 minWidth: '160px',
-                backgroundColor: 'rgba(13, 44, 108, 0.08)',
-                border: '1.5px solid #0d2c6c',
+                backgroundColor: 'var(--primary-light)',
+                border: '1.5px solid var(--primary)',
                 borderRadius: '10px',
-                color: '#0d2c6c',
+                color: 'var(--primary)',
                 cursor: 'pointer',
                 fontWeight: 800,
                 fontSize: '0.78rem',
@@ -455,13 +455,13 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
                 margin: 0
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#0d2c6c';
+                e.currentTarget.style.backgroundColor = 'var(--primary)';
                 e.currentTarget.style.color = '#fff';
                 e.currentTarget.style.transform = 'translateY(-1px)';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = 'rgba(13, 44, 108, 0.08)';
-                e.currentTarget.style.color = '#0d2c6c';
+                e.currentTarget.style.backgroundColor = 'var(--primary-light)';
+                e.currentTarget.style.color = 'var(--primary)';
                 e.currentTarget.style.transform = 'none';
               }}
             >
@@ -503,16 +503,16 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
         }}>
           <div className="glass-panel" style={{
             width: '400px',
-            backgroundColor: '#ffffff',
+            backgroundColor: 'var(--surface)',
             padding: '24px',
             borderRadius: '12px',
-            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
+            boxShadow: 'var(--shadow-lg)',
             display: 'flex',
             flexDirection: 'column',
             gap: '15px',
             textAlign: 'left'
           }}>
-            <h3 style={{ color: '#0d2c6c', margin: 0, fontWeight: 800, fontSize: '1.15rem', borderBottom: '1px solid #eee', paddingBottom: '8px' }}>
+            <h3 style={{ color: 'var(--text)', margin: 0, fontWeight: 800, fontSize: '1.15rem', borderBottom: '1px solid var(--border)', paddingBottom: '8px' }}>
               🔑 Change Password / கடவுச்சொல் மாற்று
             </h3>
             
@@ -569,7 +569,7 @@ const Header = ({ currentUser, onSettingsClick, onExecutiveDashboardClick, notif
                   type="submit" 
                   className="btn" 
                   style={{ 
-                    backgroundColor: '#16a34a', 
+                    backgroundColor: 'var(--success-strong)', 
                     color: 'white', 
                     border: 'none', 
                     borderRadius: '6px', 

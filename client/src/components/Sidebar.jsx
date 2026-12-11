@@ -107,12 +107,12 @@ const Sidebar = ({ currentPage, setCurrentPage, onLogout, currentUser }) => {
           width: '36px',
           height: '36px',
           borderRadius: '50%',
-          backgroundColor: '#fff',
+          backgroundColor: 'var(--surface)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           fontSize: '1.25rem',
-          color: '#0d2c6c',
+          color: 'var(--brand-navy)',
           fontWeight: 'bold',
           border: '2px solid var(--primary)'
         }}>
@@ -363,13 +363,13 @@ const Sidebar = ({ currentPage, setCurrentPage, onLogout, currentUser }) => {
             width: '100%',
             textAlign: 'left',
             fontFamily: 'inherit',
-            color: '#ff4d4d',
+            color: 'var(--danger)',
             display: 'flex',
             alignItems: 'center',
             gap: '12px'
           }}
         >
-          <LogOut size={18} style={{ color: '#ff4d4d' }} />
+          <LogOut size={18} style={{ color: 'var(--danger)' }} />
           <span>{t('logout')}</span>
         </button>
         <div style={{ marginTop: '15px', fontSize: '0.7rem', opacity: 0.5 }}>

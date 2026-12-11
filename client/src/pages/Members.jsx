@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { formatMemberNo, getMemberSno } from '../utils/memberId';
 import { 
   Search, 
   UserPlus, 
@@ -236,7 +237,7 @@ const Members = ({ token, currentUser }) => {
     
     sortedMembers.forEach((row, idx) => {
       html += '<tr>';
-      html += `<td>${idx + 1}</td>`;
+      html += `<td>${getMemberSno(row.member_no, idx)}</td>`;
       selectedColumns.forEach(col => {
         let val = '';
         if (col === 'name') {
@@ -1453,8 +1454,8 @@ const Members = ({ token, currentUser }) => {
               ) : (
                 sortedMembers.map((member, idx) => (
                   <tr key={member.id}>
-                    <td>{idx + 1}</td>
-                    {selectedColumns.includes('member_no') && <td>{member.member_no}</td>}
+                    <td>{getMemberSno(member.member_no, idx)}</td>
+                    {selectedColumns.includes('member_no') && <td>{formatMemberNo(member.member_no, idx + 1)}</td>}
                     {selectedColumns.includes('name') && (
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2266,7 +2267,7 @@ const Members = ({ token, currentUser }) => {
                 <tbody>
                   {sortedMembers.map((member, idx) => (
                     <tr key={member.id}>
-                      <td style={{ border: '1px solid #000', padding: '5px', textAlign: 'center' }}>{idx + 1}</td>
+                      <td style={{ border: '1px solid #000', padding: '5px', textAlign: 'center' }}>{getMemberSno(member.member_no, idx)}</td>
                       {selectedColumns.includes('member_no') && <td style={{ border: '1px solid #000', padding: '5px' }}>{member.member_no}</td>}
                       {selectedColumns.includes('name') && <td style={{ border: '1px solid #000', padding: '5px', fontWeight: 'bold' }}>{language === 'ta' ? (member.name_ta || member.name_en) : (member.name_en || member.name_ta)}</td>}
                       {selectedColumns.includes('business_name') && <td style={{ border: '1px solid #000', padding: '5px' }}>{member.business_name || '-'}</td>}

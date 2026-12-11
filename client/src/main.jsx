@@ -19,6 +19,9 @@ window.onunhandledrejection = function(event) {
   }).catch(() => {});
 };
 
+// Apply the saved theme before first paint to avoid a light/dark flash.
+document.documentElement.setAttribute('data-theme', localStorage.getItem('sangam_theme') || 'light');
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { downloadExcel } from '../utils/exportExcel';
+import { formatMemberNo, getMemberSno } from '../utils/memberId';
 import { 
   Bell, 
   Search, 
@@ -605,7 +606,7 @@ const Reminders = ({ token }) => {
     to.setHours(23,59,59,999);
 
     const list = [];
-    members.forEach(m => {
+    members.forEach((m, memberIndex) => {
       // Birthdays check
       if (m.dob) {
         const parsed = parseDateString(m.dob);
@@ -619,7 +620,8 @@ const Reminders = ({ token }) => {
               list.push({
                 id: `b-${m.id}-${y}`,
                 memberId: m.id,
-                memberNo: m.member_no,
+                sno: getMemberSno(m.member_no, memberIndex),
+                memberNo: formatMemberNo(m.member_no, memberIndex + 1),
                 nameTa: m.name_ta,
                 nameEn: m.name_en,
                 mobile: m.mobile,
@@ -656,7 +658,8 @@ const Reminders = ({ token }) => {
               list.push({
                 id: `a-${m.id}-${y}`,
                 memberId: m.id,
-                memberNo: m.member_no,
+                sno: getMemberSno(m.member_no, memberIndex),
+                memberNo: formatMemberNo(m.member_no, memberIndex + 1),
                 nameTa: m.name_ta,
                 nameEn: m.name_en,
                 mobile: m.mobile,
@@ -943,8 +946,8 @@ const Reminders = ({ token }) => {
       'Mobile No'
     ];
 
-    const rows = filteredOccasions.map((o, index) => [
-      index + 1,
+    const rows = filteredOccasions.map(o => [
+      o.sno,
       o.type === 'Birthday' ? 'Birthday (பிறந்தநாள்)' : 'Anniversary (திருமண நாள்)',
       o.memberNo || '',
       o.nameTa || o.nameEn || '',
@@ -1003,9 +1006,9 @@ const Reminders = ({ token }) => {
               </tr>
             </thead>
             <tbody>
-              ${filteredOccasions.map((o, idx) => `
+              ${filteredOccasions.map(o => `
                 <tr>
-                  <td>${idx + 1}</td>
+                  <td>${o.sno}</td>
                   <td>${o.type === 'Birthday' ? 'Birthday (பிறந்தநாள்)' : 'Anniversary (திருமண நாள்)'}</td>
                   <td>${o.memberNo}</td>
                   <td>${o.nameEn} / ${o.nameTa}</td>
@@ -1392,7 +1395,7 @@ const Reminders = ({ token }) => {
                           }}
                           onClick={() => setSelectedOccasion(o)}
                         >
-                          <td style={{ padding: '8px' }}>{startIndex + idx + 1}</td>
+                          <td style={{ padding: '8px' }}>{o.sno}</td>
                           <td style={{ padding: '8px', textAlign: 'left' }}>
                             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}>
                               <span>{o.type === 'Birthday' ? '🎂' : '💍'}</span>

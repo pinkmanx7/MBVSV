@@ -9,6 +9,7 @@ node-modules/
 sangam_final/
 *.exe
 *.exe.bak
+*.exe.prev
 *.rar
 
 # ---------- Runtime data (contains personal information) ----------
