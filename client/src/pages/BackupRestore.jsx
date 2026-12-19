@@ -1,12 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  Database, 
-  Upload, 
-  ShieldCheck, 
-  AlertTriangle,
-  RefreshCw
-} from 'lucide-react';
+import { Database, Upload, ShieldCheck, RefreshCw } from 'lucide-react';
 
 const BackupRestore = ({ token }) => {
   const { language } = useLanguage();

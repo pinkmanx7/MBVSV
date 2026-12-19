@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { useState, useEffect } from 'react';
+import { LanguageProvider } from './context/LanguageContext';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Login from './pages/Login';
@@ -20,7 +20,6 @@ localStorage.removeItem('sangam_token');
 localStorage.removeItem('sangam_user');
 
 const AppContent = () => {
-  const { t } = useLanguage();
   const [token, setToken] = useState(() => localStorage.getItem('sangam_token'));
   const [currentUser, setCurrentUser] = useState(() => {
     const saved = localStorage.getItem('sangam_user');

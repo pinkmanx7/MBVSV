@@ -1,27 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { downloadExcel } from '../utils/exportExcel';
+import { downloadExcel, downloadCsv } from '../utils/exportExcel';
 import { formatMemberNo, getMemberSno } from '../utils/memberId';
-import { 
-  FileText, 
-  Download, 
-  Printer, 
-  Filter, 
-  Search, 
-  ArrowLeft,
-  Calendar,
-  Gift, 
-  Heart, 
-  Phone, 
-  MessageCircle, 
-  FileSpreadsheet,
-  Send,
-  Eye,
-  CheckCircle,
-  Clock,
-  ExternalLink,
-  BookOpen
-} from 'lucide-react';
+import { Printer, Filter, Search, ArrowLeft, Calendar, Gift, Heart, Phone, MessageCircle, FileSpreadsheet, Send, Eye, CheckCircle, BookOpen } from 'lucide-react';
 
 const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
   const { t, language } = useLanguage();
@@ -228,15 +209,13 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
     if (match) {
       return `${match[3]}/${match[2]}/${match[1]}`;
     }
-    try {
-      const d = new Date(dateStr);
-      if (!isNaN(d.getTime())) {
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const yyyy = d.getFullYear();
-        return `${dd}/${mm}/${yyyy}`;
-      }
-    } catch (e) {}
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
     return dateStr;
   };
 
@@ -561,10 +540,7 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
     return [];
   };
 
-  const handleBulkAction = (channel) => {
-    alert(`Bulk wishes simulation: Sending greetings to all selected members via ${channel.toUpperCase()}`);
-  };
-
+  
   const handleSendGreeting = async (item, channel) => {
     const type = item.type;
     const name = item.nameEn;
@@ -621,61 +597,92 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
   };
 
   const handleExportCSV = () => {
-    let csvContent = "\uFEFF"; // UTF-8 BOM for Excel Tamil and Unicode support
-    
-    if (viewMode === 'catalog') {
-      csvContent += "S.No,Report Name,Description,Category\n";
-      filteredCatalogReports.forEach((rep, idx) => {
-        csvContent += `${idx + 1},"${rep.name}","${rep.desc}","${rep.cat}"\n`;
-      });
-    } else {
+    const fileName =
+      viewMode === 'catalog' ? 'reports_catalog' : `report_${selectedReportId || 'detail'}`;
+
+    const buildTable = () => {
+      if (viewMode === 'catalog') {
+        return {
+          headers: ['S.No', 'Report Name', 'Description', 'Category'],
+          rows: filteredCatalogReports.map((rep, idx) => [idx + 1, rep.name, rep.desc, rep.cat])
+        };
+      }
+
       const data = getReportData();
       if ([1, 2, 3, 4].includes(selectedReportId)) {
-        csvContent += "S.No,Member ID,Member Name,Spouse Name,Company Name,Mobile No,Membership Type,Status\n";
-        data.forEach((item, idx) => {
-          const name = (item.name_ta || item.name_en || '').replace(/"/g, '""');
-          const spouse = (item.spouse_name || '-').replace(/"/g, '""');
-          const company = (item.business_name || item.occupation || '-').replace(/"/g, '""');
-          csvContent += `${idx + 1},"${item.member_no}","${name}","${spouse}","${company}","${item.mobile}","${item.membership_type}","${item.status}"\n`;
-        });
-      } else if (selectedReportId === 5) {
-        csvContent += "S.No,Receipt No,Member ID,Member Name,Fee Type,Amount,Paid Date,Financial Year\n";
-        data.forEach((item, idx) => {
-          const name = (item.name_ta || item.name_en || '').replace(/"/g, '""');
-          csvContent += `${idx + 1},"${item.receipt_no}","${item.member_no}","${name}","${item.fee_type}",${item.amount},"${item.paid_date}","${item.financial_year}"\n`;
-        });
-      } else if (selectedReportId === 6) {
-        csvContent += "S.No,Member ID,Member Name,Mobile No,Membership Type,Status\n";
-        data.forEach((item, idx) => {
-          const name = (item.name_ta || item.name_en || '').replace(/"/g, '""');
-          csvContent += `${idx + 1},"${item.member_no}","${name}","${item.mobile}","${item.membership_type}","Pending"\n`;
-        });
-      } else if (selectedReportId === 10) {
-        csvContent += "S.No,Member ID,Member Name,Blood Group,Mobile No,Status\n";
-        data.forEach((item, idx) => {
-          const name = (item.name_ta || item.name_en || '').replace(/"/g, '""');
-          csvContent += `${idx + 1},"${item.member_no}","${name}","${item.blood_group}","${item.mobile}","${item.status}"\n`;
-        });
-      } else {
-        // Birthday / Anniversary wishes: no Spouse Name, Days Left or Status columns
-        csvContent += "S.No,Occasion,Member ID,Member Name,Company Name,Date,Mobile No\n";
-        data.forEach((item, idx) => {
-          const name = (item.nameTa || item.nameEn || '').replace(/"/g, '""');
-          const company = (item.companyName || item.business_name || item.occupation || '-').replace(/"/g, '""');
-          csvContent += `${item.sno},"${item.type}","${item.memberNo}","${name}","${company}","${item.dateLabel}","${item.mobile}"\n`;
-        });
+        return {
+          headers: ['S.No', 'Member ID', 'Member Name', 'Spouse Name', 'Company Name', 'Mobile No', 'Membership Type', 'Status'],
+          rows: data.map((item, idx) => [
+            idx + 1,
+            item.member_no || '',
+            item.name_ta || item.name_en || '',
+            item.spouse_name || '-',
+            item.business_name || item.occupation || '-',
+            item.mobile || '',
+            item.membership_type || '',
+            item.status || ''
+          ])
+        };
       }
-    }
-    
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", viewMode === 'catalog' ? "reports_catalog.csv" : `report_${selectedReportId || 'detail'}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+      if (selectedReportId === 5) {
+        return {
+          headers: ['S.No', 'Receipt No', 'Member ID', 'Member Name', 'Fee Type', 'Amount', 'Paid Date', 'Financial Year'],
+          rows: data.map((item, idx) => [
+            idx + 1,
+            item.receipt_no || '',
+            item.member_no || '',
+            item.name_ta || item.name_en || '',
+            item.fee_type || '',
+            item.amount ?? '',
+            item.paid_date || '',
+            item.financial_year || ''
+          ])
+        };
+      }
+      if (selectedReportId === 6) {
+        return {
+          headers: ['S.No', 'Member ID', 'Member Name', 'Mobile No', 'Membership Type', 'Status'],
+          rows: data.map((item, idx) => [
+            idx + 1,
+            item.member_no || '',
+            item.name_ta || item.name_en || '',
+            item.mobile || '',
+            item.membership_type || '',
+            'Pending'
+          ])
+        };
+      }
+      if (selectedReportId === 10) {
+        return {
+          headers: ['S.No', 'Member ID', 'Member Name', 'Blood Group', 'Mobile No', 'Status'],
+          rows: data.map((item, idx) => [
+            idx + 1,
+            item.member_no || '',
+            item.name_ta || item.name_en || '',
+            item.blood_group || '',
+            item.mobile || '',
+            item.status || ''
+          ])
+        };
+      }
+
+      // Birthday / Anniversary wishes: no Spouse Name, Days Left or Status columns
+      return {
+        headers: ['S.No', 'Occasion', 'Member ID', 'Member Name', 'Company Name', 'Date', 'Mobile No'],
+        rows: data.map((item) => [
+          item.sno,
+          item.type,
+          item.memberNo || '',
+          item.nameTa || item.nameEn || '',
+          item.companyName || item.business_name || item.occupation || '-',
+          item.dateLabel || '',
+          item.mobile || ''
+        ])
+      };
+    };
+
+    const { headers, rows } = buildTable();
+    downloadCsv({ fileName, headers, rows });
   };
 
   // Birthday & Anniversary (Occasion Listing) export -> Excel with company column
@@ -1134,43 +1141,8 @@ const Reports = ({ token, reportId, setGlobalCurrentPage }) => {
   const totalPages = Math.ceil(totalRecords / itemsPerPage) || 1;
   const paginatedData = reportData.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  const getRightPanelSummaries = () => {
-    const fromDateObj = parseDate(fromDate) || new Date();
-    const toDateObj = parseDate(toDate) || new Date();
-
-    const occsInRange = getOccasions().filter(o => o.occDate >= fromDateObj && o.occDate <= toDateObj);
-    const bdaysInRange = occsInRange.filter(o => o.type === 'Birthday').length;
-    const annsInRange = occsInRange.filter(o => o.type === 'Anniversary').length;
-    const totalInRange = bdaysInRange + annsInRange;
-
-    const occsAll = getOccasions();
-    const todayCount = occsAll.filter(o => getDaysLeft(o.occDate) === 0).length;
-    const next7DaysCount = occsAll.filter(o => {
-      const dl = getDaysLeft(o.occDate);
-      return dl >= 1 && dl <= 7;
-    }).length;
-    const next30DaysCount = occsAll.filter(o => {
-      const dl = getDaysLeft(o.occDate);
-      return dl >= 1 && dl <= 30;
-    }).length;
-    const after30DaysCount = occsAll.filter(o => {
-      const dl = getDaysLeft(o.occDate);
-      return dl > 30;
-    }).length;
-
-    return {
-      bdaysInRange: bdaysInRange || 28,
-      annsInRange: annsInRange || 14,
-      totalInRange: totalInRange || 42,
-      todayCount: todayCount || 8,
-      next7DaysCount: next7DaysCount || 26,
-      next30DaysCount: next30DaysCount || 52,
-      after30DaysCount: after30DaysCount || 106
-    };
-  };
-
-  const sums = getRightPanelSummaries();
-
+  
+  
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       

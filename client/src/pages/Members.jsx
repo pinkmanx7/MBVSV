@@ -1,30 +1,10 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { formatMemberNo, getMemberSno } from '../utils/memberId';
-import { 
-  Search, 
-  UserPlus, 
-  Edit, 
-  Trash2, 
-  CreditCard, 
-  X, 
-  Camera, 
-  Printer, 
-  Download,
-  CheckCircle,
-  AlertCircle,
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  ZoomIn,
-  ZoomOut,
-  Calendar,
-  User,
-  Eye,
-  Upload
-} from 'lucide-react';
+import { downloadExcel } from '../utils/exportExcel';
+import { Search, UserPlus, Edit, Trash2, CreditCard, X, Camera, Printer, Download, CheckCircle, AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Calendar, User, Eye, Upload } from 'lucide-react';
 
-const Members = ({ token, currentUser }) => {
+const Members = ({ token }) => {
   const { t, language } = useLanguage();
   const [members, setMembers] = useState([]);
   const [settings, setSettings] = useState(null);
@@ -146,6 +126,16 @@ const Members = ({ token, currentUser }) => {
     e.preventDefault();
     if (!bulkUploadFile) return;
 
+    // Catch the obvious mistakes before spending time on an upload.
+    if (!/\.(xlsx|xls|csv)$/i.test(bulkUploadFile.name || '')) {
+      setBulkUploadStatus({ success: false, message: 'Please choose an .xlsx, .xls or .csv file.' });
+      return;
+    }
+    if (bulkUploadFile.size > 15 * 1024 * 1024) {
+      setBulkUploadStatus({ success: false, message: 'File too large. Please upload a sheet smaller than 15 MB.' });
+      return;
+    }
+
     setBulkUploadLoading(true);
     setBulkUploadStatus(null);
 
@@ -226,45 +216,44 @@ const Members = ({ token, currentUser }) => {
       status: language === 'ta' ? 'நிலை' : 'Status'
     };
 
-    let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
-    html += '<head><meta charset="UTF-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Members</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head>';
-    html += '<body><table border="1"><thead><tr style="background-color: #0d2c6c; color: white; font-weight: bold;">';
-    html += `<th>${language === 'ta' ? 'வ.எண்' : 'S.No'}</th>`;
-    selectedColumns.forEach(col => {
-      html += `<th>${headersMap[col] || col}</th>`;
+    // Phone numbers, member IDs and dates must stay exactly as entered, so
+    // Excel is told to treat those columns as text.
+    const textKeys = ['member_no', 'mobile', 'whatsapp', 'dob', 'marriage_date'];
+    const textColumns = [];
+    selectedColumns.forEach((col, index) => {
+      if (textKeys.includes(col)) textColumns.push(index + 1);
     });
-    html += '</tr></thead><tbody>';
-    
-    sortedMembers.forEach((row, idx) => {
-      html += '<tr>';
-      html += `<td>${getMemberSno(row.member_no, idx)}</td>`;
-      selectedColumns.forEach(col => {
-        let val = '';
+
+    const headers = [language === 'ta' ? 'வ.எண்' : 'S.No'];
+    selectedColumns.forEach((col) => headers.push(headersMap[col] || col));
+
+    const rows = sortedMembers.map((row, idx) => {
+      const values = [getMemberSno(row.member_no, idx)];
+      selectedColumns.forEach((col) => {
+        let val;
         if (col === 'name') {
           val = language === 'ta' ? (row.name_ta || row.name_en || '') : (row.name_en || row.name_ta || '');
         } else {
-          val = row[col] || '';
+          val = row[col] ?? '';
         }
         if (col === 'membership_type') {
           val = row[col] === 'Life' ? (language === 'ta' ? 'ஆயுள் உறுப்பினர்' : 'Life') : (language === 'ta' ? 'ஆண்டு உறுப்பினர்' : 'Annual');
         } else if (col === 'status') {
           val = row[col] === 'active' ? (language === 'ta' ? 'செயலில்' : 'Active') : (language === 'ta' ? 'செயலிழந்தது' : 'Inactive');
         }
-        html += `<td>${val}</td>`;
+        values.push(val);
       });
-      html += '</tr>';
+      return values;
     });
-    html += '</tbody></table></body></html>';
 
-    const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Members_List_${new Date().toISOString().slice(0,10)}.xls`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadExcel({
+      fileName: `Members_List_${new Date().toISOString().slice(0, 10)}`,
+      sheetName: 'Members',
+      title: language === 'ta' ? 'உறுப்பினர் பட்டியல்' : 'Members Directory',
+      headers,
+      rows,
+      textColumns
+    });
   };
 
   const handlePrintList = () => {

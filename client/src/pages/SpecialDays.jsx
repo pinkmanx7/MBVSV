@@ -1,19 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { formatMemberNo, getMemberSno } from '../utils/memberId';
-import { 
-  Gift, 
-  Heart, 
-  Phone, 
-  MessageCircle, 
-  Mail, 
-  Send,
-  CheckSquare,
-  Square,
-  Sparkles,
-  MessageSquare,
-  X
-} from 'lucide-react';
+import { Gift, Heart, Phone, MessageCircle, Send, CheckSquare, Square, MessageSquare, X } from 'lucide-react';
 
 const SpecialDays = ({ token }) => {
   const { t, language } = useLanguage();
@@ -25,15 +13,13 @@ const SpecialDays = ({ token }) => {
     if (match) {
       return `${match[3]}/${match[2]}/${match[1]}`;
     }
-    try {
-      const d = new Date(dateStr);
-      if (!isNaN(d.getTime())) {
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const yyyy = d.getFullYear();
-        return `${dd}/${mm}/${yyyy}`;
-      }
-    } catch (e) {}
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
     return dateStr;
   };
 

@@ -1,34 +1,86 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  Building, 
-  Phone, 
-  MessageCircle, 
-  Plus, 
-  List, 
-  Printer, 
-  Search, 
-  FileSpreadsheet, 
-  Edit2, 
-  Trash2, 
-  ArrowLeft,
-  X,
-  CreditCard,
-  FileText,
-  Settings,
-  Mail,
-  Calendar,
-  Check,
-  User,
-  Info,
-  Send,
-  Eye,
-  Lock,
-  Download
-} from 'lucide-react';
+import { Building, Phone, MessageCircle, Plus, List, Printer, Search, FileSpreadsheet, Edit2, Trash2, ArrowLeft, X, CreditCard, FileText, Mail, Calendar, Check, User, Info, Send, Eye, Download } from 'lucide-react';
+
+const ToggleSwitch = ({ checked, onChange }) => (
+  <div
+    onClick={() => onChange(!checked)}
+    style={{
+      width: '50px',
+      height: '26px',
+      borderRadius: '13px',
+      backgroundColor: checked ? '#16a34a' : '#cbd5e1',
+      padding: '3px',
+      cursor: 'pointer',
+      transition: 'background-color 0.2s ease',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: checked ? 'flex-end' : 'flex-start'
+    }}
+  >
+    <div style={{
+      width: '20px',
+      height: '20px',
+      borderRadius: '50%',
+      backgroundColor: '#fff',
+      boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+      transition: 'all 0.2s ease'
+    }} />
+  </div>
+);
+
+const ExecutiveAvatar = ({ src, name, size = 110, circular = false }) => {
+  const [err, setErr] = useState(false);
+  const initials = name
+    ? name.replace(/^திரு\.\s+/, '').split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()
+    : 'EX';
+
+  if (!src || err) {
+    return (
+      <div style={{
+        width: `${size}px`,
+        height: circular ? `${size}px` : `${size * 1.2}px`,
+        borderRadius: circular ? '50%' : '8px',
+        background: 'linear-gradient(135deg, #0d2c6c 0%, #1e40af 100%)',
+        color: '#fff',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontWeight: 'bold',
+        fontSize: `${size * 0.25}px`,
+        border: '1px solid rgba(255,255,255,0.25)',
+        boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
+        flexShrink: 0
+      }}>
+        <span>{initials}</span>
+        <span style={{ fontSize: '0.45rem', opacity: 0.8, marginTop: '2px' }}>SANGAM</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={name}
+      crossOrigin="anonymous"
+      onError={() => setErr(true)}
+      style={{
+        width: `${size}px`,
+        height: circular ? `${size}px` : `${size * 1.2}px`,
+        borderRadius: circular ? '50%' : '8px',
+        objectFit: 'cover',
+        border: '1px solid #cbd5e1',
+        boxShadow: '0 4px 6px rgba(0,0,0,0.05)',
+        backgroundColor: '#f8fafc',
+        flexShrink: 0
+      }}
+    />
+  );
+};
 
 const AssociationExecutives = ({ token, subPage, setCurrentPage }) => {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
   const [executives, setExecutives] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [editableDesignations, setEditableDesignations] = useState([]);
@@ -58,8 +110,7 @@ const AssociationExecutives = ({ token, subPage, setCurrentPage }) => {
     return ['2023 - 2024', '2024 - 2025', '2025 - 2026', '2026 - 2027', '2027 - 2028'];
   };
   const [selectedTerm, setSelectedTerm] = useState('2024 - 2025');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [showBroadcastModal, setShowBroadcastModal] = useState(false);
 
@@ -135,7 +186,6 @@ const AssociationExecutives = ({ token, subPage, setCurrentPage }) => {
   const [listTerm, setListTerm] = useState('2024 - 2025');
   const [listDesignation, setListDesignation] = useState('All');
   const [listStatus, setListStatus] = useState('All');
-  const [listSearch, setListSearch] = useState('');
 
   // ID Cards View Filter State
   const [idCardTerm, setIdCardTerm] = useState('2024 - 2025');
@@ -737,83 +787,8 @@ const AssociationExecutives = ({ token, subPage, setCurrentPage }) => {
   };
 
   // Executive Avatar component
-  const ExecutiveAvatar = ({ src, name, size = 110, circular = false }) => {
-    const [err, setErr] = useState(false);
-    const initials = name 
-      ? name.replace(/^திரு\.\s+/, '').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase() 
-      : 'EX';
-
-    if (!src || err) {
-      return (
-        <div style={{
-          width: `${size}px`,
-          height: circular ? `${size}px` : `${size * 1.2}px`,
-          borderRadius: circular ? '50%' : '8px',
-          background: 'linear-gradient(135deg, #0d2c6c 0%, #1e40af 100%)',
-          color: '#fff',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontWeight: 'bold',
-          fontSize: `${size * 0.25}px`,
-          border: '1px solid rgba(255,255,255,0.25)',
-          boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-          flexShrink: 0
-        }}>
-          <span>{initials}</span>
-          <span style={{ fontSize: '0.45rem', opacity: 0.8, marginTop: '2px' }}>SANGAM</span>
-        </div>
-      );
-    }
-
-    return (
-      <img 
-        src={src} 
-        alt={name} 
-        crossOrigin="anonymous"
-        onError={() => setErr(true)}
-        style={{
-          width: `${size}px`,
-          height: circular ? `${size}px` : `${size * 1.2}px`,
-          borderRadius: circular ? '50%' : '8px',
-          objectFit: 'cover',
-          border: '1px solid #cbd5e1',
-          boxShadow: '0 4px 6px rgba(0,0,0,0.05)',
-          backgroundColor: '#f8fafc',
-          flexShrink: 0
-        }} 
-      />
-    );
-  };
 
   // Toggle Switch Component
-  const ToggleSwitch = ({ checked, onChange }) => (
-    <div 
-      onClick={() => onChange(!checked)}
-      style={{
-        width: '50px',
-        height: '26px',
-        borderRadius: '13px',
-        backgroundColor: checked ? '#16a34a' : '#cbd5e1',
-        padding: '3px',
-        cursor: 'pointer',
-        transition: 'background-color 0.2s ease',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: checked ? 'flex-end' : 'flex-start'
-      }}
-    >
-      <div style={{
-        width: '20px',
-        height: '20px',
-        borderRadius: '50%',
-        backgroundColor: '#fff',
-        boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
-        transition: 'all 0.2s ease'
-      }} />
-    </div>
-  );
 
   // Mocks
   const handleExportExcel = () => alert('Exporting Active Executives list to Excel format...');
@@ -2064,7 +2039,6 @@ const AssociationExecutives = ({ token, subPage, setCurrentPage }) => {
               const colors = getCardDesignTheme(ex.designation_english);
               
               const rawNameTa = systemSettings?.sangam_details?.name_ta || 'மெயின் பஜார் வியாபாரிகள் சங்கம், விருதுநகர்';
-              const rawNameEn = systemSettings?.sangam_details?.name_en || 'MAIN BAZAAR VYABARIGAL SANGAM, VIRUDHUNAGAR';
               
               const partsTa = rawNameTa.split(/[,|–|-]/).map(p => p.trim());
               let nameTaLine1 = partsTa[0] || '';
@@ -2078,18 +2052,6 @@ const AssociationExecutives = ({ token, subPage, setCurrentPage }) => {
                 nameTaLine2 = 'விருதுநகர்';
               }
               
-              const partsEn = rawNameEn.split(/[,|–|-]/).map(p => p.trim());
-              let nameEnLine1 = partsEn[0] || '';
-              let nameEnLine2 = partsEn[1] || '';
-              
-              if (nameEnLine1.toUpperCase().includes('VIRUDHUNAGAR')) {
-                nameEnLine1 = nameEnLine1.replace(/VIRUDHUNAGAR/gi, '').trim();
-                nameEnLine1 = nameEnLine1.replace(/^[,\s]+|[,\s]+$/g, '');
-              }
-              if (!nameEnLine2) {
-                nameEnLine2 = 'VIRUDHUNAGAR';
-              }
-
               return (
                 <div key={ex.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
                   <div 

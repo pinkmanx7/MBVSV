@@ -1,15 +1,33 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  Settings as SettingsIcon, Building, Calendar, Users, DollarSign, MessageCircle, MessageSquare, Mail, Gift, Heart,
-  Megaphone, Bell, Printer, Database, UserCheck, Shield, FileBarChart, Globe, X, CheckCircle, Save, RotateCcw,
-  Download, Upload, FileText, RefreshCw, Info, Edit2, Trash2, Plus, Lock, ArrowLeft, Eye, EyeOff, CheckCircle2, AlertTriangle, Link2, Link2Off, FolderOpen, Award
-} from 'lucide-react';
+import { downloadExcel } from '../utils/exportExcel';
+import { Heart, X, Save, RotateCcw, Upload, RefreshCw, Info, Trash2, Plus, ArrowLeft, FolderOpen, Award } from 'lucide-react';
 
 
+
+const FormToggle = ({ checked, onChange }) => (
+  <div
+    onClick={() => onChange(!checked)}
+    style={{
+      width: '44px',
+      height: '24px',
+      borderRadius: '12px',
+      backgroundColor: checked ? '#16a34a' : '#cbd5e1',
+      padding: '2px',
+      cursor: 'pointer',
+      transition: 'background-color 0.2s ease',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: checked ? 'flex-end' : 'flex-start',
+      flexShrink: 0
+    }}
+  >
+    <div style={{ width: '20px', height: '20px', borderRadius: '50%', backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }} />
+  </div>
+);
 
 const Settings = ({ token, subPage, setCurrentPage }) => {
-  const { t, toggleLanguage, toggleTheme, theme, language } = useLanguage();
+  const { t, toggleTheme, theme } = useLanguage();
   const getActiveTab = () => {
     if (!subPage) return 'sangam';
     return subPage.replace('settings_', '');
@@ -455,15 +473,10 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
     { id: 5, year: '2020 - 2021', start: '01/04/2020', end: '31/03/2021', status: 'Closed' }
   ]);
 
-  const [fyHistory, setFyHistory] = useState([
-    { id: 1, from: '2023 - 2024', to: '2024 - 2025', date: '01/04/2024 12:00 AM', by: 'Admin', note: 'New Financial Year Started' },
-    { id: 2, from: '2022 - 2023', to: '2023 - 2024', date: '01/04/2023 12:00 AM', by: 'Admin', note: 'New Financial Year Started' }
-  ]);
-
+  
   // Backups History State
-  const [backups, setBackups] = useState([]);
-  const [selectedBackup, setSelectedBackup] = useState('');
-
+  const [, setBackups] = useState([]);
+  
   const [birthdayTemplates, setBirthdayTemplates] = useState([]);
   const [anniversaryTemplates, setAnniversaryTemplates] = useState([]);
   const [selectedBdayTemplateId, setSelectedBdayTemplateId] = useState('');
@@ -832,27 +845,7 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
     fetchTemplates();
   }, [token]);
 
-  const handleTestPath = async () => {
-    try {
-      const response = await fetch('/api/backups/test-path', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ path: settings.backup.primary_location })
-      });
-      const data = await response.json();
-      if (response.ok) {
-        alert(data.message);
-      } else {
-        alert('Validation failed: ' + data.message);
-      }
-    } catch (err) {
-      alert('Error connecting to backend server.');
-    }
-  };
-
+  
   const loadFolderDirs = async (folderPath) => {
     try {
       const response = await fetch('/api/backups/browse-dirs', {
@@ -872,39 +865,12 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
       } else {
         alert(data.message || 'Failed to load folders.');
       }
-    } catch (err) {
+    } catch {
       alert('Error communicating with server directory picker.');
     }
   };
 
-  const openFolderPicker = async () => {
-    try {
-      const response = await fetch('/api/backups/native-browse', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        }
-      });
-      const data = await response.json();
-      if (response.ok && data.success && data.path) {
-        const normalizedPath = data.path.replace(/\\/g, '/');
-        const finalPath = normalizedPath.endsWith('/') ? normalizedPath : normalizedPath + '/';
-        setSettings(prev => ({
-          ...prev,
-          backup: {
-            ...prev.backup,
-            primary_location: finalPath
-          }
-        }));
-      } else if (data.message && data.message !== 'No folder selected') {
-        alert(data.message);
-      }
-    } catch (err) {
-      alert('Error opening native folder picker.');
-    }
-  };
-
+  
   // Handle settings update
   const handleSave = async (e) => {
     if (e) e.preventDefault();
@@ -942,10 +908,7 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
   };
 
   // Handle locks for financial year
-  const handleLockPreviousYears = () => {
-    alert(`All transactions before ${settings.financial_year.lock_before_date} are locked.`);
-  };
-
+  
   const downloadSamplePDF = () => {
     const printWindow = window.open("", "_blank");
     printWindow.document.write(`<!DOCTYPE html>
@@ -1121,25 +1084,23 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
   };
 
   const downloadSampleExcel = () => {
-    const headers = ["S.No", "Member ID", "Member Name", "Mobile", "Type"];
+    const headers = ['S.No', 'Member ID', 'Member Name', 'Mobile', 'Type'];
     const rows = [
-      ["1", "MBV-1001", "R. ராஜேஸ்குமார்", settings.reports_settings.hide_mobile ? "******" : "9876543210", "General"],
-      ["2", "MBV-1002", "K. முருகேசன்", settings.reports_settings.hide_mobile ? "******" : "9865321478", "Life"],
-      ["3", "MBV-1003", "S. சுப்புலட்சுமி", settings.reports_settings.hide_mobile ? "******" : "9789456123", "General"],
-      ["4", "MBV-1004", "M. கணேஷ்", settings.reports_settings.hide_mobile ? "******" : "9443311220", "General"]
+      ['1', 'MBV-1001', 'R. ராஜேஸ்குமார்', settings.reports_settings.hide_mobile ? '******' : '9876543210', 'General'],
+      ['2', 'MBV-1002', 'K. முருகேசன்', settings.reports_settings.hide_mobile ? '******' : '9865321478', 'Life'],
+      ['3', 'MBV-1003', 'S. சுப்புலட்சுமி', settings.reports_settings.hide_mobile ? '******' : '9789456123', 'General'],
+      ['4', 'MBV-1004', 'M. கணேஷ்', settings.reports_settings.hide_mobile ? '******' : '9443311220', 'General']
     ];
 
-    const BOM = "\uFEFF";
-    let csvContent = BOM + headers.join(",") + "\n" + rows.map(r => r.map(cell => `"${cell.replace(/"/g, '""')}"`).join(",")).join("\n");
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `Sample_Member_List_Report.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadExcel({
+      fileName: 'Sample_Member_List_Report',
+      sheetName: 'Sample Members',
+      title: 'Sample Member List Report',
+      headers,
+      rows,
+      // Member ID and Mobile stay text so Excel keeps leading zeros / +91.
+      textColumns: [1, 3]
+    });
   };
 
 
@@ -1228,52 +1189,9 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
   };
 
   // Handle Manual Backup
-  const handleCreateBackup = async (type = 'Manual') => {
-    try {
-      const response = await fetch('/api/backups/create', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ type })
-      });
-      if (response.ok) {
-        alert('Database backup created successfully. / தரவுத்தள காப்புப்பிரதி வெற்றிகரமாக உருவாக்கப்பட்டது.');
-        fetchBackupsList();
-        fetchAuditLogs();
-      } else {
-        alert('Backup creation failed.');
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
+  
   // Handle Restore Backup
-  const handleRestoreBackup = async () => {
-    if (!selectedBackup) return alert('Select a backup file to restore.');
-    if (!window.confirm('Warning: Restoring will overwrite all current system data. Are you sure you want to proceed?')) return;
-    try {
-      const response = await fetch('/api/backups/restore', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ fileName: selectedBackup })
-      });
-      if (response.ok) {
-        alert('Database restored successfully. The system will now reload.');
-        window.location.reload();
-      } else {
-        alert('Failed to restore database.');
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
+  
   // Search/Filter Audit Logs
   const handleLogSearch = () => {
     let tempLogs = [...auditLogs];
@@ -1307,26 +1225,6 @@ const Settings = ({ token, subPage, setCurrentPage }) => {
   };
 
   // Reusable Switch Toggle component
-  const FormToggle = ({ checked, onChange }) => (
-    <div 
-      onClick={() => onChange(!checked)}
-      style={{
-        width: '44px',
-        height: '24px',
-        borderRadius: '12px',
-        backgroundColor: checked ? '#16a34a' : '#cbd5e1',
-        padding: '2px',
-        cursor: 'pointer',
-        transition: 'background-color 0.2s ease',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: checked ? 'flex-end' : 'flex-start',
-        flexShrink: 0
-      }}
-    >
-      <div style={{ width: '20px', height: '20px', borderRadius: '50%', backgroundColor: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }} />
-    </div>
-  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '10px 20px', height: 'calc(100vh - 100px)', overflowY: 'auto' }} className="settings-container">

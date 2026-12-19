@@ -271,25 +271,71 @@ app.get('/api/members/:id', authenticateToken, async (req, res) => {
   }
 });
 
+const MAX_IMPORT_BYTES = 15 * 1024 * 1024; // 15 MB of spreadsheet data
+const MAX_IMPORT_ROWS = 20000;
+
+// Rejects anything that is not a real spreadsheet container before SheetJS
+// touches it. Keeps a renamed .exe / .html upload from reaching the parser.
+const hasSpreadsheetSignature = (buffer) => {
+  if (!buffer || buffer.length < 4) return false;
+  const head = buffer.subarray(0, 8);
+  // ZIP (xlsx) "PK\x03\x04" / "PK\x05\x06"
+  const isZip = head[0] === 0x50 && head[1] === 0x4b;
+  // Legacy OLE2 (xls) D0 CF 11 E0 A1 B1 1A E1
+  const isOle = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
+  if (isZip || isOle) return true;
+  // Plain CSV / TSV: valid UTF-8 text with no binary control bytes.
+  const sample = buffer.subarray(0, 2048);
+  for (const byte of sample) {
+    if (byte === 0) return false;
+    if (byte < 0x09) return false;
+  }
+  return true;
+};
+
 app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
   const { fileData } = req.body;
-  if (!fileData) {
+  if (!fileData || typeof fileData !== 'string') {
     return res.status(400).json({ message: 'No file data provided' });
   }
 
   try {
     // Decode base64
     const base64Data = fileData.replace(/^data:.*?;base64,/, "");
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(base64Data)) {
+      return res.status(400).json({ message: 'Invalid file data' });
+    }
     const buffer = Buffer.from(base64Data, 'base64');
 
-    // Read excel workbook
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    if (buffer.length === 0) {
+      return res.status(400).json({ message: 'The uploaded file is empty' });
+    }
+    if (buffer.length > MAX_IMPORT_BYTES) {
+      return res.status(413).json({ message: 'File too large. Please upload a sheet smaller than 15 MB.' });
+    }
+    if (!hasSpreadsheetSignature(buffer)) {
+      return res.status(400).json({ message: 'Unsupported file. Please upload an .xlsx, .xls or .csv file.' });
+    }
+
+    // Read excel workbook (row-capped so a huge sheet cannot exhaust memory)
+    const workbook = XLSX.read(buffer, {
+      type: 'buffer',
+      cellDates: true,
+      sheetRows: MAX_IMPORT_ROWS + 1,
+      bookVBA: false
+    });
     const sheetName = workbook.SheetNames[0];
+    if (!sheetName) {
+      return res.status(400).json({ message: 'The uploaded file has no worksheet' });
+    }
     const worksheet = workbook.Sheets[sheetName];
     const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
 
     if (rows.length === 0) {
       return res.status(400).json({ message: 'The Excel sheet is empty' });
+    }
+    if (rows.length > MAX_IMPORT_ROWS) {
+      return res.status(413).json({ message: `Too many rows. Please import at most ${MAX_IMPORT_ROWS} members per file.` });
     }
 
     let importedCount = 0;
@@ -300,10 +346,12 @@ app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
       let nextNum = (await getMaxMemberNumber(trx)) + 1;
 
       for (const row of rows) {
-        // Normalize keys (remove spaces, lowercase)
+        // Normalize keys (remove spaces, lowercase). Keys that could poison
+        // Object.prototype are skipped outright.
         const normalizedRow = {};
         Object.keys(row).forEach(key => {
           const normKey = key.trim().toLowerCase().replace(/\s+/g, '_');
+          if (normKey === '__proto__' || normKey === 'constructor' || normKey === 'prototype') return;
           normalizedRow[normKey] = row[key];
         });
 
@@ -384,6 +432,10 @@ app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
 
     function parseExcelDate(val) {
       if (!val) return null;
+      if (val instanceof Date) {
+        if (Number.isNaN(val.getTime())) return null;
+        return val.toISOString().split('T')[0];
+      }
       if (typeof val === 'number') {
         // Excel serial date number (assuming 1900 date system)
         const date = new Date((val - 25569) * 86400 * 1000);
@@ -1035,6 +1087,36 @@ if (!fs.existsSync(backupBaseDir)) {
   fs.mkdirSync(backupBaseDir);
 }
 
+// Resolves a user-supplied name inside a directory without ever escaping it.
+// Returns null when the name is not a plain file name in that directory, which
+// blocks "../../database.sqlite" style path traversal on download and restore.
+const resolveFileInDir = (dir, fileName) => {
+  const name = String(fileName ?? '');
+  if (!name || name !== path.basename(name) || name === '.' || name === '..') return null;
+  if (/[\\/]/.test(name) || name.includes('\0')) return null;
+  const resolvedDir = path.resolve(dir);
+  const target = path.resolve(resolvedDir, name);
+  if (path.dirname(target) !== resolvedDir) return null;
+  return target;
+};
+
+// Sets download headers that keep the browser saving (not rendering) the file
+// and keep the name readable in every browser, mobile included.
+const sendDownloadHeaders = (res, fileName, contentType = 'application/octet-stream') => {
+  const asciiName = String(fileName).replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  const utf8Name = encodeURIComponent(String(fileName));
+  res.setHeader('Content-Type', contentType);
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`
+  );
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+};
+
+const BACKUP_FILE_PATTERN = /\.(db|sqlite|sqlite3|bak|backup)$/i;
+
 const getBackupDir = async () => {
   try {
     const setting = await db('settings').where({ key: 'backup' }).first();
@@ -1211,7 +1293,10 @@ app.post('/api/backups/restore', authenticateToken, async (req, res) => {
   const { fileName } = req.body;
   try {
     const backupDir = await getBackupDir();
-    const backupFilePath = path.join(backupDir, fileName);
+    const backupFilePath = resolveFileInDir(backupDir, fileName);
+    if (!backupFilePath || !BACKUP_FILE_PATTERN.test(backupFilePath)) {
+      return res.status(400).json({ message: 'Invalid backup file name' });
+    }
     if (!fs.existsSync(backupFilePath)) {
       return res.status(404).json({ message: 'Backup file not found' });
     }
@@ -1342,13 +1427,28 @@ app.post('/api/backups/restore-from-file', authenticateToken, async (req, res) =
 
 
 app.get('/api/backups/download/:fileName', authenticateToken, async (req, res) => {
-  const { fileName } = req.params;
-  const backupDir = await getBackupDir();
-  const filePath = path.join(backupDir, fileName);
-  if (!fs.existsSync(filePath)) {
-    return res.status(404).json({ message: 'Backup file not found on disk' });
+  try {
+    const backupDir = await getBackupDir();
+    const filePath = resolveFileInDir(backupDir, req.params.fileName);
+    if (!filePath || !BACKUP_FILE_PATTERN.test(filePath)) {
+      return res.status(400).json({ message: 'Invalid backup file name' });
+    }
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ message: 'Backup file not found on disk' });
+    }
+    const stats = fs.statSync(filePath);
+    sendDownloadHeaders(res, path.basename(filePath));
+    res.setHeader('Content-Length', stats.size);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', (err) => {
+      console.error('Backup download failed:', err);
+      if (!res.headersSent) res.status(500).json({ message: 'Failed to read backup file' });
+      else res.destroy(err);
+    });
+    stream.pipe(res);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to download backup', error: err.message });
   }
-  res.download(filePath);
 });
 
 app.delete('/api/backups/:id', authenticateToken, async (req, res) => {
@@ -1360,8 +1460,8 @@ app.delete('/api/backups/:id', authenticateToken, async (req, res) => {
     }
 
     const backupDir = await getBackupDir();
-    const filePath = path.join(backupDir, backup.file_name);
-    if (fs.existsSync(filePath)) {
+    const filePath = resolveFileInDir(backupDir, backup.file_name);
+    if (filePath && fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
 

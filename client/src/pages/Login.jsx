@@ -1,24 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import {
-  Users,
-  Receipt,
-  Calendar,
-  Bell,
-  FileText,
-  MessageSquare,
-  CreditCard,
-  Database,
-  ShieldCheck,
-  Sparkles,
-  Lock,
-  User,
-  Eye,
-  EyeOff,
-  Sun,
-  Moon,
-  Globe
-} from 'lucide-react';
+import { Users, Receipt, Calendar, Bell, FileText, MessageSquare, CreditCard, Database, ShieldCheck, Sparkles, Lock, User, Eye, EyeOff, Sun, Moon, Globe } from 'lucide-react';
 
 const Login = ({ onLoginSuccess }) => {
   const { language, toggleLanguage, t, theme, toggleTheme } = useLanguage();

@@ -1,27 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { downloadExcel } from '../utils/exportExcel';
+import { downloadExcel, escapeHtml } from '../utils/exportExcel';
 import { formatMemberNo, getMemberSno } from '../utils/memberId';
-import { 
-  Bell, 
-  Search, 
-  RefreshCw, 
-  Printer, 
-  Download, 
-  MessageCircle, 
-  Send, 
-  Phone, 
-  X, 
-  Cake, 
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Filter,
-  Check
-} from 'lucide-react';
+import { Search, RefreshCw, Printer, MessageCircle, Send, Phone, X, ChevronLeft, ChevronRight, Check } from 'lucide-react';
 
 const Reminders = ({ token }) => {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(false);
   const [settings, setSettings] = useState(null);
@@ -722,10 +706,8 @@ const Reminders = ({ token }) => {
     
     // Next Month logic
     let nextMonthNum = todayMonth + 1;
-    let nextMonthYear = today.getFullYear();
     if (nextMonthNum > 12) {
       nextMonthNum = 1;
-      nextMonthYear += 1;
     }
 
     let bToday = 0;
@@ -774,42 +756,8 @@ const Reminders = ({ token }) => {
   const metrics = getSummaryMetrics();
 
   // Days Left Summary (for bottom summary)
-  const getDaysLeftSummary = () => {
-    let todayCount = 0;
-    let next7Days = 0;
-    let next30Days = 0;
-    let after30Days = 0;
-
-    members.forEach(m => {
-      // Birthday
-      if (m.dob) {
-        const parsed = parseDateString(m.dob);
-        if (parsed) {
-          const days = getDaysLeft(parsed.month, parsed.day);
-          if (days === 0) todayCount++;
-          else if (days >= 1 && days <= 7) next7Days++;
-          else if (days >= 8 && days <= 30) next30Days++;
-          else after30Days++;
-        }
-      }
-      // Anniversary
-      if (m.marriage_date) {
-        const parsed = parseDateString(m.marriage_date);
-        if (parsed) {
-          const days = getDaysLeft(parsed.month, parsed.day);
-          if (days === 0) todayCount++;
-          else if (days >= 1 && days <= 7) next7Days++;
-          else if (days >= 8 && days <= 30) next30Days++;
-          else after30Days++;
-        }
-      }
-    });
-
-    return { todayCount, next7Days, next30Days, after30Days };
-  };
-
-  const daysLeftSummary = getDaysLeftSummary();
-
+  
+  
   // Generate dynamic Tamil wishes templates
   const generateWishesMessage = (occasion) => {
     if (!occasion) return '';
@@ -853,50 +801,7 @@ const Reminders = ({ token }) => {
   };
 
   // Bulk wishes actions
-  const handleBulkAction = async (channel) => {
-    if (filteredOccasions.length === 0) return alert('No members in the filtered date range queue.');
-    
-    const confirmMsg = `Do you want to send bulk ${occasionType === 'All' ? 'Birthday & Anniversary' : occasionType} wishes to ${filteredOccasions.length} members via ${channel.toUpperCase()}?`;
-    if (window.confirm(confirmMsg)) {
-      try {
-        const targets = filteredOccasions.map(o => ({
-          id: o.memberId,
-          name_en: o.nameEn,
-          name_ta: o.nameTa,
-          mobile: o.mobile
-        }));
-
-        const defaultTemplate = occasionType === 'Anniversary' 
-          ? `அன்பார்ந்த {name} அவர்களுக்கு,\nஉங்கள் திருமண நாளுக்கு மனமார்ந்த வாழ்த்துக்கள். இனிய வாழ்வு, நீண்ட ஆயுள், ஆரோக்கியம் மற்றும் வளமான வாழ்க்கை கிடைக்க இறைவனை வேண்டுகிறோம்.`
-          : `அன்பார்ந்த {name} அவர்களுக்கு,\nஉங்களுக்கு எங்களது இனிய பிறந்தநாள் நல்வாழ்த்துக்கள். நீங்கள் நீண்ட ஆயுள், நிறைந்த செல்வம், உயர் புகழ் பெற்று வாழ இறைவனை வேண்டுகிறோம்.`;
-
-        const response = await fetch('/api/reminders/bulk', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            targets,
-            channel,
-            type: occasionType === 'All' ? 'Wishes' : occasionType,
-            messageTemplate: defaultTemplate
-          })
-        });
-
-        if (response.ok) {
-          const res = await response.json();
-          alert(`Successfully sent wishes to ${res.count} members!`);
-        } else {
-          alert('Bulk sending failed.');
-        }
-      } catch (err) {
-        console.error(err);
-        alert('Bulk dispatch failed.');
-      }
-    }
-  };
-
+  
   // Auto Settings Update mockup
   const handleUpdateAutoSettings = () => {
     alert(`Auto reminder settings saved: Offset: ${autoReminderDays}, Time: ${sendTime}, Channels: WhatsApp(${sendViaWhatsApp}), SMS(${sendViaSMS}), Call(${sendViaCall})`);
@@ -975,7 +880,7 @@ const Reminders = ({ token }) => {
     printWindow.document.write(`
       <html>
         <head>
-          <title>${meta.scope}</title>
+          <title>${escapeHtml(meta.scope)}</title>
           <style>
             body { font-family: sans-serif; padding: 20px; }
             h2 { color: #0d2c6c; text-align: center; }
@@ -987,11 +892,11 @@ const Reminders = ({ token }) => {
           </style>
         </head>
         <body>
-          <h2>${settings?.sangam_details?.name_ta || 'மெயின் பஜார் வியாபாரிகள் சங்கம், விருதுநகர்.'}</h2>
-          <h4>${meta.scope}</h4>
+          <h2>${escapeHtml(settings?.sangam_details?.name_ta || 'மெயின் பஜார் வியாபாரிகள் சங்கம், விருதுநகர்.')}</h2>
+          <h4>${escapeHtml(meta.scope)}</h4>
           <p style="text-align:center; color:#555; margin:4px 0 0 0; font-size:12px;">
             ${formatDateToDDMMYYYY(fromDate)} - ${formatDateToDDMMYYYY(toDate)}<br>
-            ${meta.summary}
+            ${escapeHtml(meta.summary)}
           </p>
           <table>
             <thead>
@@ -1008,13 +913,13 @@ const Reminders = ({ token }) => {
             <tbody>
               ${filteredOccasions.map(o => `
                 <tr>
-                  <td>${o.sno}</td>
+                  <td>${escapeHtml(o.sno)}</td>
                   <td>${o.type === 'Birthday' ? 'Birthday (பிறந்தநாள்)' : 'Anniversary (திருமண நாள்)'}</td>
-                  <td>${o.memberNo}</td>
-                  <td>${o.nameEn} / ${o.nameTa}</td>
-                  <td>${o.companyName || '-'}</td>
+                  <td>${escapeHtml(o.memberNo)}</td>
+                  <td>${escapeHtml(o.nameEn)} / ${escapeHtml(o.nameTa)}</td>
+                  <td>${escapeHtml(o.companyName) || '-'}</td>
                   <td>${formatDateToDDMMYYYY(o.dateStr)}</td>
-                  <td>${o.mobile || '-'}</td>
+                  <td>${escapeHtml(o.mobile) || '-'}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -1383,7 +1288,7 @@ const Reminders = ({ token }) => {
                   ) : paginatedOccasions.length === 0 ? (
                     <tr><td colSpan="8" style={{ padding: '25px', color: '#888' }}>No occasions match this date filter and search query.</td></tr>
                   ) : (
-                    paginatedOccasions.map((o, idx) => {
+                    paginatedOccasions.map((o) => {
                       const isSelected = selectedOccasion && selectedOccasion.id === o.id;
                       return (
                         <tr 

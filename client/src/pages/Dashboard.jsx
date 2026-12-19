@@ -1,22 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { Doughnut } from 'react-chartjs-2';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  Users, 
-  UserPlus, 
-  TrendingUp, 
-  TrendingDown, 
-  DollarSign, 
-  Bell, 
-  Calendar, 
-  Gift, 
-  Heart,
-  MessageCircle,
-  FileSpreadsheet,
-  Building2,
-  Phone
-} from 'lucide-react';
+import { Users, UserPlus, TrendingUp, DollarSign, Gift, Heart } from 'lucide-react';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -24,8 +10,6 @@ const Dashboard = ({ setCurrentPage, token }) => {
   const { t, language } = useLanguage();
 
   // Executives state
-  const [executives, setExecutives] = useState([]);
-  const [activeTerm, setActiveTerm] = useState('2024 - 2025');
 
   const [stats, setStats] = useState({
     totalMembers: 0,

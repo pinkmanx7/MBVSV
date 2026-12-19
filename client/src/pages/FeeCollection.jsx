@@ -1,39 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  Search, 
-  Printer, 
-  Save, 
-  RotateCcw, 
-  FileText, 
-  MessageSquare, 
-  X, 
-  Edit, 
-  Trash2, 
-  CheckCircle,
-  ExternalLink,
-  Phone,
-  Smartphone,
-  Mail
-} from 'lucide-react';
+import { Search, Printer, Save, FileText, X, Trash2 } from 'lucide-react';
 
 const FeeCollection = ({ token, setCurrentPage = () => {}, editingPayment, setEditingPayment }) => {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
   
   // App Data list states
   const [members, setMembers] = useState([]);
   const [settings, setSettings] = useState(null);
   const [feesHistory, setFeesHistory] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
 
   // 1. Payment Details state
   const [receiptNo, setReceiptNo] = useState('');
   const [receiptDate, setReceiptDate] = useState('');
-  const [paymentType, setPaymentType] = useState('Fee Collection');
+  const [, setPaymentType] = useState('Fee Collection');
   const [paymentMode, setPaymentMode] = useState('Cash');
   const [referenceNo, setReferenceNo] = useState('-');
   const [remarks, setRemarks] = useState('Annual Membership Fee');
-  const [collectedBy, setCollectedBy] = useState('ADMIN');
+  const [, setCollectedBy] = useState('ADMIN');
 
   // 2. Member Details state
   const [memberSearchQuery, setMemberSearchQuery] = useState('');
@@ -42,10 +27,10 @@ const FeeCollection = ({ token, setCurrentPage = () => {}, editingPayment, setEd
   const [memberName, setMemberName] = useState('');
   const [mobileNumber, setMobileNumber] = useState('');
   const [membershipType, setMembershipType] = useState('Annual Member');
-  const [memberStatus, setMemberStatus] = useState('Active');
-  const [memberAddress, setMemberAddress] = useState('');
-  const [fatherName, setFatherName] = useState('');
-  const [bloodGroup, setBloodGroup] = useState('');
+  const [, setMemberStatus] = useState('Active');
+  const [, setMemberAddress] = useState('');
+  const [, setFatherName] = useState('');
+  const [, setBloodGroup] = useState('');
   const [memberPhoto, setMemberPhoto] = useState('');
   const [president, setPresident] = useState({ name: '', mobile: '' });
   const [vicePresident, setVicePresident] = useState({ name: '', mobile: '' });
@@ -72,11 +57,11 @@ const FeeCollection = ({ token, setCurrentPage = () => {}, editingPayment, setEd
   const [paidAmount, setPaidAmount] = useState(0);
 
   // Derived Summary States
-  const [totalAnnualFee, setTotalAnnualFee] = useState(0);
-  const [totalLifeFee, setTotalLifeFee] = useState(0);
-  const [otherFees, setOtherFees] = useState(0);
+  const [, setTotalAnnualFee] = useState(0);
+  const [, setTotalLifeFee] = useState(0);
+  const [, setOtherFees] = useState(0);
   const [totalAmount, setTotalAmount] = useState(0);
-  const [balanceAmount, setBalanceAmount] = useState(0);
+  const [, setBalanceAmount] = useState(0);
   
   // Custom print language preference
   const [printLanguage, setPrintLanguage] = useState('en'); // 'en' or 'ta'
@@ -201,25 +186,7 @@ const FeeCollection = ({ token, setCurrentPage = () => {}, editingPayment, setEd
   };
 
   // Helper date formatter: DD/MM/YYYY
-  const formatDateToDDMMYYYY = (dateStr) => {
-    if (!dateStr) return '';
-    if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateStr)) return dateStr;
-    const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (match) {
-      return `${match[3]}/${match[2]}/${match[1]}`;
-    }
-    try {
-      const d = new Date(dateStr);
-      if (!isNaN(d.getTime())) {
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const yyyy = d.getFullYear();
-        return `${dd}/${mm}/${yyyy}`;
-      }
-    } catch (e) {}
-    return dateStr;
-  };
-
+  
   // Initial Data Fetching
   const loadInitialData = async () => {
     setLoading(true);
@@ -800,14 +767,7 @@ const FeeCollection = ({ token, setCurrentPage = () => {}, editingPayment, setEd
   };
 
   // Trigger WhatsApp greeting simulator
-  const handleSendWhatsApp = () => {
-    if (!mobileNumber) return alert('Mobile number not available!');
-    const associationName = settings?.sangam_details?.name_en || 'Main Bazaar Merchants Association';
-    const msgText = `Dear ${memberName}, we have received your payment of Rs.${paidAmount} towards ${remarks}. Receipt No: ${receiptNo}. Thank you! - ${associationName}.`;
-    const waUrl = `https://api.whatsapp.com/send?phone=91${mobileNumber}&text=${encodeURIComponent(msgText)}`;
-    window.open(waUrl, '_blank');
-  };
-
+  
   // Global Keyboard Shortcuts (F2, F3, F5, F6, ESC)
   useEffect(() => {
     const handleKeyDown = (e) => {

@@ -1,21 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  Search, 
-  Printer, 
-  X, 
-  Edit as EditIcon, 
-  Trash2, 
-  Eye,
-  RefreshCw,
-  Phone,
-  Smartphone,
-  Mail,
-  Calendar,
-  DollarSign,
-  Wallet,
-  FileText
-} from 'lucide-react';
+import { escapeHtml, safeUrl } from '../utils/exportExcel';
+import { Search, Printer, X, Edit as EditIcon, Trash2, Eye, Wallet } from 'lucide-react';
 
 const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
   const { t, language } = useLanguage();
@@ -158,21 +144,10 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
   // Modal States
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [showViewModal, setShowViewModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
+  const [, setShowEditModal] = useState(false);
 
   // Edit Form State
-  const [editForm, setEditForm] = useState({
-    fee_type: '',
-    amount: 0,
-    paid_date: '',
-    financial_year: '',
-    remarks: '',
-    payment_mode: '',
-    transaction_no: '',
-    concession: 0,
-    fine: 0
-  });
-
+  
   const getReceiptItems = (payment) => {
     if (!payment) return [];
     try {
@@ -217,7 +192,9 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
           return parsed.userRemarks || '-';
         }
       }
-    } catch (e) {}
+    } catch {
+      // Malformed JSON in the remarks column: fall back to the raw text below.
+    }
     return payment.remarks || '-';
   };
 
@@ -228,15 +205,13 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
     if (match) {
       return `${match[3]}/${match[2]}/${match[1]}`;
     }
-    try {
-      const d = new Date(dateStr);
-      if (!isNaN(d.getTime())) {
-        const dd = String(d.getDate()).padStart(2, '0');
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const yyyy = d.getFullYear();
-        return `${dd}/${mm}/${yyyy}`;
-      }
-    } catch (e) {}
+    const d = new Date(dateStr);
+    if (!isNaN(d.getTime())) {
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
     return dateStr;
   };
 
@@ -298,31 +273,7 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
     setCurrentPage('fees');
   };
 
-  const handleUpdate = async (e) => {
-    e.preventDefault();
-    try {
-      const response = await fetch(`/api/fees/${selectedPayment.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify(editForm)
-      });
-      if (response.ok) {
-        alert('Payment record updated successfully.');
-        setShowEditModal(false);
-        fetchPayments();
-      } else {
-        const err = await response.json();
-        alert(err.message || 'Failed to update payment details.');
-      }
-    } catch (err) {
-      console.error('Update error:', err);
-      alert('Error updating payment record.');
-    }
-  };
-
+  
   const handleDelete = async (id, receiptNo) => {
     if (window.confirm(`Are you sure you want to permanently delete receipt record: ${receiptNo}? This action cannot be undone.`)) {
       try {
@@ -344,18 +295,41 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
 
   const handlePrint = (payment) => {
     const printWindow = window.open('', '_blank');
-    const computedTotal = (payment.amount || 0) + (payment.fine || 0) - (payment.concession || 0);
-    const sangamNameTa = settings?.sangam_details?.name_ta || 'மெயின் பஜார் வியாபாரிகள் சங்கம்';
-    const sangamNameEn = settings?.sangam_details?.name_en || 'MAIN BAZAAR VYABARIGAL SANGAM';
-    const sangamAddress = settings?.sangam_details?.address || '27, மெயின் பஜார், விருதுநகர் - 626 001.';
+    // Everything below is written into a same-origin window, so any value that
+    // came from the database is escaped before it can become markup.
+    const escapePerson = (person) =>
+      Object.fromEntries(
+        Object.entries(person || {}).map(([key, value]) => [
+          key,
+          typeof value === 'string' ? (key === 'signature' ? safeUrl(value) : escapeHtml(value)) : value
+        ])
+      );
+    const escapeRecord = (record) =>
+      Object.fromEntries(
+        Object.entries(record || {}).map(([key, value]) => [
+          key,
+          typeof value === 'string' ? (key === 'photo_url' ? safeUrl(value) : escapeHtml(value)) : value
+        ])
+      );
+    const paymentS = escapeRecord(payment);
+    const presidentS = escapePerson(president);
+    const vicePresidentS = escapePerson(vicePresident);
+    const secretaryS = escapePerson(secretary);
+    const viceSecretaryS = escapePerson(viceSecretary);
+    const treasurerS = escapePerson(treasurer);
+    const jointTreasurerS = escapePerson(jointTreasurer);
+    const computedTotal = (paymentS.amount || 0) + (paymentS.fine || 0) - (paymentS.concession || 0);
+    const sangamNameTa = escapeHtml(settings?.sangam_details?.name_ta || 'மெயின் பஜார் வியாபாரிகள் சங்கம்');
+    const sangamNameEn = escapeHtml(settings?.sangam_details?.name_en || 'MAIN BAZAAR VYABARIGAL SANGAM');
+    const sangamAddress = escapeHtml(settings?.sangam_details?.address || '27, மெயின் பஜார், விருதுநகர் - 626 001.');
     
     // Logo element dynamic rendering
     const logoHtml = settings?.sangam_details?.logo_path
-      ? `<img src="${settings.sangam_details.logo_path}" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 1px solid #000;" />`
+      ? `<img src="${safeUrl(settings.sangam_details.logo_path)}" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 1px solid #000;" />`
       : `<div style="width: 100px; height: 100px; border-radius: 50%; background-color: #000; color: white; display: flex; align-items: center; justify-content: center; font-size: 3rem; font-weight: bold;">⚖️</div>`;
 
-    const photoHtml = payment.photo_url || settings?.sangam_details?.logo_path
-      ? `<img src="${payment.photo_url || settings.sangam_details.logo_path}" style="width: 100%; height: 100%; object-fit: cover;" />`
+    const photoHtml = paymentS.photo_url || settings?.sangam_details?.logo_path
+      ? `<img src="${safeUrl(paymentS.photo_url || settings.sangam_details.logo_path)}" style="width: 100%; height: 100%; object-fit: cover;" />`
       : `<span style="font-size: 0.85rem; color: #888; text-align: center;">${printLanguage === 'ta' ? 'படம் இல்லை' : 'NO PHOTO'}</span>`;
 
     // 3 columns under header
@@ -364,70 +338,73 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
         <div style="display: flex; flex-direction: column; gap: 4px; text-align: left;">
           <div>
             <strong>${printLanguage === 'ta' ? 'தலைவர்' : 'President (தலைவர்)'}</strong>
-            <div style="font-weight: bold;">${president.name || '-'}</div>
-            ${president.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${president.mobile}</div>` : ''}
+            <div style="font-weight: bold;">${presidentS.name || '-'}</div>
+            ${presidentS.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${presidentS.mobile}</div>` : ''}
           </div>
           <div>
             <strong>${printLanguage === 'ta' ? 'துணைத் தலைவர்' : 'Vice President (துணைத் தலைவர்)'}</strong>
-            <div style="font-weight: bold;">${vicePresident.name || '-'}</div>
-            ${vicePresident.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${vicePresident.mobile}</div>` : ''}
+            <div style="font-weight: bold;">${vicePresidentS.name || '-'}</div>
+            ${vicePresidentS.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${vicePresidentS.mobile}</div>` : ''}
           </div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
           <div>
             <strong>${printLanguage === 'ta' ? 'செயலாளர்' : 'Secretary (செயலாளர்)'}</strong>
-            <div style="font-weight: bold;">${secretary.name || '-'}</div>
-            ${secretary.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${secretary.mobile}</div>` : ''}
+            <div style="font-weight: bold;">${secretaryS.name || '-'}</div>
+            ${secretaryS.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${secretaryS.mobile}</div>` : ''}
           </div>
           <div>
             <strong>${printLanguage === 'ta' ? 'துணைச் செயலாளர்' : 'Joint Secretary (துணைச் செயலாளர்)'}</strong>
-            <div style="font-weight: bold;">${viceSecretary.name || '-'}</div>
-            ${viceSecretary.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${viceSecretary.mobile}</div>` : ''}
+            <div style="font-weight: bold;">${viceSecretaryS.name || '-'}</div>
+            ${viceSecretaryS.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${viceSecretaryS.mobile}</div>` : ''}
           </div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 4px; text-align: right;">
           <div>
             <strong>${printLanguage === 'ta' ? 'பொருளாளர்' : 'Treasurer (பொருளாளர்)'}</strong>
-            <div style="font-weight: bold;">${treasurer.name || '-'}</div>
-            ${treasurer.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${treasurer.mobile}</div>` : ''}
+            <div style="font-weight: bold;">${treasurerS.name || '-'}</div>
+            ${treasurerS.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${treasurerS.mobile}</div>` : ''}
           </div>
           <div>
             <strong>${printLanguage === 'ta' ? 'துணைப் பொருளாளர்' : 'Joint Treasurer (துணைப் பொருளாளர்)'}</strong>
-            <div style="font-weight: bold;">${jointTreasurer.name || '-'}</div>
-            ${jointTreasurer.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${jointTreasurer.mobile}</div>` : ''}
+            <div style="font-weight: bold;">${jointTreasurerS.name || '-'}</div>
+            ${jointTreasurerS.mobile ? `<div style="font-size: 9px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி' : 'Ph'}: ${jointTreasurerS.mobile}</div>` : ''}
           </div>
         </div>
       </div>
     `;
 
     // Ledger Items Table
-    const itemsHtml = getReceiptItems(payment).map(item => `
+    const itemsHtml = getReceiptItems(payment).map(item => {
+      const feeType = escapeHtml(item.fee_type);
+      return `
       <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; padding: 1px 0;">
         <span style="font-weight: bold;">
           ${printLanguage === 'ta' 
-            ? (item.fee_type === 'Annual' ? 'ஆண்டு சந்தா (Annual Fee)' : item.fee_type === 'Life' ? 'ஆயுள் உறுப்பினர் கட்டணம் (Life Membership)' : `${item.fee_type} Fee`)
-            : `${item.fee_type} Fee`
+            ? (item.fee_type === 'Annual' ? 'ஆண்டு சந்தா (Annual Fee)' : item.fee_type === 'Life' ? 'ஆயுள் உறுப்பினர் கட்டணம் (Life Membership)' : `${feeType} Fee`)
+            : `${feeType} Fee`
           }
           ${item.from_date && item.to_date ? ` (${formatDateToDDMMYYYY(item.from_date)} - ${formatDateToDDMMYYYY(item.to_date)})` : ''}
         </span>
         <span style="flex: 1; border-bottom: 1px dashed #000; margin: 0 8px; height: 8px;"></span>
-        <span style="font-weight: bold;">Rs. ${item.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+        <span style="font-weight: bold;">Rs. ${Number(item.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
       </div>
-    `).join('');
+    `;
+    }).join('');
 
     // Signatures
-    const treasurerSigHtml = treasurer.signature
-      ? `<img src="${treasurer.signature}" style="height: 35px; object-fit: contain; margin-bottom: -5px; max-width: 130px;" />`
+    const treasurerSigHtml = treasurerS.signature
+      ? `<img src="${treasurerS.signature}" style="height: 35px; object-fit: contain; margin-bottom: -5px; max-width: 130px;" />`
       : '';
 
     const receiptBodyText = printLanguage === 'ta' 
-      ? `உறுப்பினர் <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${payment.name_ta || payment.name_en || '_______________________'}</span> (உறுப்பினர் எண்: <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${payment.member_no || '______'}</span> / அலைபேசி: <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${payment.mobile || '-'}</span>) என்பவரிடமிருந்து சங்கக் கட்டணமாகப் பெறப்பட்டது:`
-      : `Received with thanks from Thiru/Tmt/Selvi <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${payment.name_en || '_______________________'}</span> (Member ID: <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${payment.member_no || '______'}</span> / Mobile: <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${payment.mobile || '-'}</span>) towards:`;
+      ? `உறுப்பினர் <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${paymentS.name_ta || paymentS.name_en || '_______________________'}</span> (உறுப்பினர் எண்: <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${paymentS.member_no || '______'}</span> / அலைபேசி: <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${paymentS.mobile || '-'}</span>) என்பவரிடமிருந்து சங்கக் கட்டணமாகப் பெறப்பட்டது:`
+      : `Received with thanks from Thiru/Tmt/Selvi <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${paymentS.name_en || '_______________________'}</span> (Member ID: <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${paymentS.member_no || '______'}</span> / Mobile: <span style="font-size: 14.5px; font-weight: bold; text-decoration: underline;">${paymentS.mobile || '-'}</span>) towards:`;
 
     printWindow.document.write(`
       <html>
         <head>
-          <title>Receipt ${payment.receipt_no}</title>
+          <title>Receipt ${paymentS.receipt_no}</title>
           <style>
             @media print {
               body { margin: 0; padding: 10px; }
@@ -470,7 +447,7 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
                   ${sangamAddress}
                 </div>
                 <div style="font-size: 0.66rem; color: #000; font-weight: bold; margin-top: 3px;">
-                  Ph: ${settings?.sangam_details?.phone || '7871752020'}
+                  Ph: ${escapeHtml(settings?.sangam_details?.phone || '7871752020')}
                 </div>
               </div>
 
@@ -490,8 +467,8 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
 
             <!-- Receipt No & Date -->
             <div style="display: flex; justify-content: space-between; font-size: 11px; font-weight: bold; padding: 2px 5px;">
-              <span>${printLanguage === 'ta' ? 'ரசீது எண்:' : 'RECEIPT NO:'} ${payment.receipt_no}</span>
-              <span>${printLanguage === 'ta' ? 'தேதி:' : 'DATE:'} ${formatDateToDDMMYYYY(payment.paid_date)}</span>
+              <span>${printLanguage === 'ta' ? 'ரசீது எண்:' : 'RECEIPT NO:'} ${paymentS.receipt_no}</span>
+              <span>${printLanguage === 'ta' ? 'தேதி:' : 'DATE:'} ${formatDateToDDMMYYYY(paymentS.paid_date)}</span>
             </div>
 
             <hr style="border: none; border-top: 1.5px solid #000; margin: 2px 0;" />
@@ -510,8 +487,8 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
 
             <!-- Totals -->
             <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px; padding: 2px 5px; font-size: 11px;">
-              ${payment.concession > 0 ? `<div>${printLanguage === 'ta' ? 'தள்ளுபடி' : 'Concession'}: -Rs. ${payment.concession.toFixed(2)}</div>` : ''}
-              ${payment.fine > 0 ? `<div>${printLanguage === 'ta' ? 'அபராதம்' : 'Fine'}: +Rs. ${payment.fine.toFixed(2)}</div>` : ''}
+              ${paymentS.concession > 0 ? `<div>${printLanguage === 'ta' ? 'தள்ளுபடி' : 'Concession'}: -Rs. ${paymentS.concession.toFixed(2)}</div>` : ''}
+              ${paymentS.fine > 0 ? `<div>${printLanguage === 'ta' ? 'அபராதம்' : 'Fine'}: +Rs. ${paymentS.fine.toFixed(2)}</div>` : ''}
               <div style="font-size: 13px; font-weight: bold; border-top: 1.5px solid #000; padding-top: 4px; margin-top: 2px;">
                 ${printLanguage === 'ta' ? 'மொத்தம் செலுத்தியது:' : 'TOTAL PAID:'} Rs. ${computedTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
@@ -537,8 +514,8 @@ const Payments = ({ token, setCurrentPage, setEditingPayment }) => {
                 ${treasurerSigHtml}
                 <div style="width: 130px; border-top: 1px solid #000; margin-top: ${treasurerSigHtml ? '5px' : '30px'};"></div>
                 <span style="font-size: 11px; font-weight: bold; margin-top: 3px;">${printLanguage === 'ta' ? 'பொருளாளர் கையொப்பம்' : 'Treasurer Signature'}</span>
-                ${treasurer.name ? `<span style="font-size: 10px; font-weight: bold; margin-top: 2px;">${treasurer.name}</span>` : ''}
-                ${treasurer.mobile ? `<span style="font-size: 10px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி:' : 'Mob:'} ${treasurer.mobile}</span>` : ''}
+                ${treasurerS.name ? `<span style="font-size: 10px; font-weight: bold; margin-top: 2px;">${treasurerS.name}</span>` : ''}
+                ${treasurerS.mobile ? `<span style="font-size: 10px; color: #000;">${printLanguage === 'ta' ? 'அலைபேசி:' : 'Mob:'} ${treasurerS.mobile}</span>` : ''}
               </div>
             </div>
 

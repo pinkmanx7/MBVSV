@@ -45,17 +45,26 @@ fs.cpSync(frontendDist, path.join(nodeProject, 'client', 'dist'), {
   recursive: true, dereference: true
 });
 
-// Seed data: the current PC database + uploads. The app copies this into its
-// private data directory on first run; later runs keep the user's own data.
+// Seed data: the one shared database + uploads. `data/database.sqlite` is the
+// single source of truth tracked in git and refreshed with `npm run sync:data`.
+// The app copies this into its private data directory on first run; later runs
+// keep the user's own data.
 const seed = path.join(nodeProject, 'seed');
 mkdir(seed);
+const sharedData = path.join(pcRepo, 'data');
 const appData = path.join(root, 'app-data');
-const seedDb = fs.existsSync(path.join(appData, 'database.sqlite'))
-  ? path.join(appData, 'database.sqlite')
-  : path.join(pcRepo, 'database.sqlite');
-const seedUploads = fs.existsSync(path.join(appData, 'uploads'))
-  ? path.join(appData, 'uploads')
-  : path.join(pcRepo, 'uploads');
+const seedDb = [
+  path.join(sharedData, 'database.sqlite'),
+  path.join(appData, 'database.sqlite'),
+  path.join(pcRepo, 'database.sqlite')
+].find((candidate) => fs.existsSync(candidate));
+if (!seedDb) {
+  throw new Error('No database found. Run `npm run sync:data` in the repository root first.');
+}
+const seedUploads = [
+  path.join(pcRepo, 'uploads'),
+  path.join(appData, 'uploads')
+].find((candidate) => fs.existsSync(candidate));
 fs.copyFileSync(seedDb, path.join(seed, 'database.sqlite'));
 if (fs.existsSync(seedUploads)) {
   fs.cpSync(seedUploads, path.join(seed, 'uploads'), {

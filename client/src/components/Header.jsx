@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Bell, Settings, Globe, Sun, Moon } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 

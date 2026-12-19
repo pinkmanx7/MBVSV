@@ -1,28 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
-import { 
-  Calendar, 
-  MapPin, 
-  User, 
-  Plus, 
-  Edit, 
-  Trash2, 
-  X, 
-  Image as ImageIcon, 
-  Printer,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  FileSpreadsheet,
-  FileText,
-  CalendarDays,
-  CheckCircle,
-  HelpCircle,
-  AlertOctagon,
-  Users,
-  Mail,
-  Search
-} from 'lucide-react';
+import { downloadExcel, escapeHtml, safeUrl } from '../utils/exportExcel';
+import { Plus, Edit, Trash2, X, Printer, Eye, FileSpreadsheet, FileText, Mail, Search } from 'lucide-react';
 
 
 const Events = ({ token, setCurrentPage }) => {
@@ -277,29 +256,45 @@ const Events = ({ token, setCurrentPage }) => {
   });
 
   // Calculate counts for stats cards
-  const upcomingCount = events.filter(e => e.status === 'Upcoming').length;
-  const ongoingCount = events.filter(e => e.status === 'Ongoing').length;
-  const completedCount = events.filter(e => e.status === 'Completed').length;
-  const cancelledCount = events.filter(e => e.status === 'Cancelled').length;
-  const totalCount = events.length;
-
+          
   // Buttons Handlers
   const handleExportExcel = () => {
-    let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "S.No,Event Name,Event Type,Start Date & Time,End Date & Time,Venue,Status,Created By\n";
-    filteredEvents.forEach((ev, idx) => {
-      const start = `${ev.date.split('-').reverse().join('/')} ${ev.time}`;
+    const headers = [
+      'S.No',
+      'Event Name',
+      'Event Type',
+      'Start Date & Time',
+      'End Date & Time',
+      'Venue',
+      'Status',
+      'Created By'
+    ];
+
+    const rows = filteredEvents.map((ev, idx) => {
+      const start = `${String(ev.date || '').split('-').reverse().join('/')} ${ev.time || ''}`.trim();
       const end = getEventEndDateTime(ev.date, ev.time, ev.title_en);
-      const row = `${idx + 1},"${ev.title_en}","${ev.event_type}","${start}","${end}","${ev.venue}","${ev.status}","ADMIN"`;
-      csvContent += row + "\n";
+      return [
+        idx + 1,
+        ev.title_en || ev.title_ta || '',
+        ev.event_type || '',
+        start,
+        end || '',
+        ev.venue || '',
+        ev.status || '',
+        'ADMIN'
+      ];
     });
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Events_Report_${fromDate}_to_${toDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+
+    downloadExcel({
+      fileName: `Events_Report_${fromDate}_to_${toDate}`,
+      sheetName: 'Events',
+      title: `Events Report | ${fromDate} to ${toDate}`,
+      headers,
+      rows,
+      // Keep the date/time columns exactly as typed instead of letting Excel
+      // reformat or reject them.
+      textColumns: [3, 4]
+    });
   };
 
   const handlePrint = () => {
@@ -328,7 +323,7 @@ const Events = ({ token, setCurrentPage }) => {
     const printTitle = settings?.sangam_details?.name_ta || 'மெயின் பஜார் வியாபாரிகள் சங்கம், விருதுநகர்';
     const printReg = settings?.sangam_details?.reg_no || '175/2020';
     const logoHtml = settings?.sangam_details?.logo_path 
-      ? `<img src="${settings.sangam_details.logo_path}" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover; margin-bottom: 8px;" />`
+      ? `<img src="${safeUrl(settings.sangam_details.logo_path)}" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover; margin-bottom: 8px;" />`
       : `<div style="width: 45px; height: 45px; border-radius: 50%; background-color: #0d2c6c; color: white; display: flex; align-items: center; justify-content: center; font-size: 22px; margin: 0 auto 8px auto;">⚖️</div>`;
 
     const start = `${selectedEvent.date.split('-').reverse().join('/')} ${selectedEvent.time || ''}`.trim();
@@ -344,7 +339,7 @@ const Events = ({ token, setCurrentPage }) => {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Event Report - ${selectedEvent.title_en}</title>
+          <title>Event Report - ${escapeHtml(selectedEvent.title_en)}</title>
           <style>
             body { font-family: sans-serif; padding: 40px; color: #333; line-height: 1.6; }
             .header { border-bottom: 2px solid #0d2c6c; padding-bottom: 20px; text-align: center; }
@@ -360,20 +355,20 @@ const Events = ({ token, setCurrentPage }) => {
         <body>
           <div class="header">
             ${logoHtml}
-            <h1 class="title">${printTitle}</h1>
-            <div class="subtitle">பதிவு எண்: ${printReg}</div>
+            <h1 class="title">${escapeHtml(printTitle)}</h1>
+            <div class="subtitle">பதிவு எண்: ${escapeHtml(printReg)}</div>
             <h2 style="margin-top: 20px; color: #333;">EVENT REPORT</h2>
           </div>
           
           <div class="details-grid">
-            <div class="label">Event Name</div><div>${selectedEvent.title_en} (${selectedEvent.title_ta})</div>
-            <div class="label">Event Type</div><div>${selectedEvent.event_type}</div>
-            <div class="label">Start Date & Time</div><div>${start}</div>
-            <div class="label">End Date & Time</div><div>${end}</div>
-            <div class="label">Venue</div><div>${selectedEvent.venue}</div>
-            <div class="label">Chief Guest</div><div>${selectedEvent.chief_guest || '-'}</div>
-            <div class="label">Description</div><div>${selectedEvent.description || '-'}</div>
-            <div class="label">Status</div><div>${selectedEvent.status}</div>
+            <div class="label">Event Name</div><div>${escapeHtml(selectedEvent.title_en)} (${escapeHtml(selectedEvent.title_ta)})</div>
+            <div class="label">Event Type</div><div>${escapeHtml(selectedEvent.event_type)}</div>
+            <div class="label">Start Date & Time</div><div>${escapeHtml(start)}</div>
+            <div class="label">End Date & Time</div><div>${escapeHtml(end)}</div>
+            <div class="label">Venue</div><div>${escapeHtml(selectedEvent.venue)}</div>
+            <div class="label">Chief Guest</div><div>${escapeHtml(selectedEvent.chief_guest) || '-'}</div>
+            <div class="label">Description</div><div>${escapeHtml(selectedEvent.description) || '-'}</div>
+            <div class="label">Status</div><div>${escapeHtml(selectedEvent.status)}</div>
           </div>
           
           <div class="rsvp-box">

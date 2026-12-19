@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import { createContext, useState, useContext, useEffect } from 'react';
 
 const LanguageContext = createContext();
 
@@ -635,4 +635,7 @@ export const LanguageProvider = ({ children }) => {
   );
 };
 
+// The provider and its hook intentionally live together; this only affects
+// dev-time Fast Refresh granularity, not runtime behaviour.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useLanguage = () => useContext(LanguageContext);
