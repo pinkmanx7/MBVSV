@@ -168,7 +168,7 @@ const rebuildZip = (zipPath) => {
   if (checkOnly || !wantZips) return;
   const dir = path.dirname(zipPath);
   if (!fs.existsSync(dir)) {
-    log(`skipped ${path.basename(zipPath)} (folder ${dir} does not exist)`);
+    log(`skipped ${path.basename(zipPath)} (folder ${path.relative(root, dir)} does not exist)`);
     return;
   }
   if (process.platform !== 'win32') {
@@ -213,8 +213,17 @@ const rebuildZip = (zipPath) => {
     return;
   }
 
-  rebuildZip(path.join(root, 'MBVSV-System-Data-v1.0.0.zip'));
-  rebuildZip(path.join(root, 'MBVSV Apk', 'MBVSV-Android-Data-v1.0.0.zip'));
+  // The system pack lives in this repository, the Android pack next to the
+  // android build workspace (a sibling folder). Only the ones that exist are
+  // rebuilt, so the script stays portable.
+  for (const zipPath of [
+    path.join(root, 'MBVSV-System-Data-v1.0.0.zip'),
+    path.join(root, 'MBVSV Apk', 'MBVSV-Android-Data-v1.0.0.zip'),
+    path.join(root, '..', 'MBVSV Apk', 'MBVSV-Android-Data-v1.0.0.zip'),
+    path.join(root, '..', 'MBVSV-android', 'MBVSV-Android-Data-v1.0.0.zip')
+  ]) {
+    rebuildZip(zipPath);
+  }
 
   const canonicalHash = summary.canonicalHash;
   console.log(`[sync-data] canonical data/database.sqlite ${short(canonicalHash)} (${mb(summary.canonicalSize)})`);
