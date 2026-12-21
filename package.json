@@ -7,8 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "server": "node server.js",
-    "build": "npm --prefix client run build",
-    "install:client": "npm --prefix client install",
+    "build": "cd client && npm run build",
+    "install:client": "cd client && npm install",
     "setup": "npm install && npm run install:client && npm run build",
     "build:exe": "node scripts/prepare-pkg.js && pkg server.js --targets node22-win-x64 --output SANGAM.exe",
     "sync:data": "node scripts/sync-data.js",

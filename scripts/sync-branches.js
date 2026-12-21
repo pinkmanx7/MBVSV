@@ -86,6 +86,20 @@ for (const wt of worktrees) {
 }
 
 // The android worktree may be a separate clone; point it at this repository.
+// Remote names are read from `git remote` so a renamed origin (or an extra
+// backup remote such as `mbvsv`) never leaves a stale hint behind.
+const remotes = (() => {
+  try {
+    return git(root, ['remote']).split('\n').map((r) => r.trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+})();
+const branches = ['main', 'system-ver', 'android-ver'];
+const pushLines = remotes.flatMap((remote) =>
+  branches.map((branch) => `  git push ${remote} ${branch}`)
+);
+
 const androidHint = [
   '',
   'If an android clone lives outside this repository, bring it over with:',
@@ -93,9 +107,7 @@ const androidHint = [
   '  git -C "<android-clone>" merge --ff-only main',
   '',
   'Then publish (only when you really want the remotes updated):',
-  '  git push origin main && git push pinkmanx7 main',
-  '  git push origin system-ver && git push pinkmanx7 system-ver',
-  '  git push origin android-ver && git push pinkmanx7 android-ver'
+  ...(pushLines.length ? pushLines : ['  (no git remotes configured)'])
 ].join('\n');
 
 console.log(androidHint);
