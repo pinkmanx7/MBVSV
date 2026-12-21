@@ -23,8 +23,10 @@ Install by copying the APK to the phone and opening it, or:
 adb install -r MBVSV-Sangam-Android.apk
 ```
 
-Default login is the same as the PC app: **admin / admin123** (change it from
-Settings → User & Role Permissions).
+The bootstrap login is the same as the PC app: **admin / admin123** — reference only. The
+login screen starts empty and masks the password; change it from Settings → User & Role
+Permissions on first run. Set `MBVSV_ADMIN_PASSWORD` before the first start to seed a
+different password (only the bcrypt hash is stored).
 
 ## What is included
 

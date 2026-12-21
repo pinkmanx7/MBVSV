@@ -127,13 +127,22 @@ Open <http://localhost:5050>.
 
 On first start the server automatically creates `database.sqlite` and seeds a default admin user.
 
-**Default login**
+**Bootstrap login (reference only)**
 
 | Username | Password   |
 | -------- | ---------- |
 | `admin`  | `admin123` |
 
+This pair is documentation, not a shortcut: the login screen starts empty, both boxes must be
+typed by hand, and the password box is masked. `admin123` is used only when the database is
+first created — override it with `MBVSV_ADMIN_PASSWORD` before the first run and only the
+bcrypt hash is ever stored. The server prints a `[SECURITY]` warning on boot while any account
+still uses a known default password.
+
 > Change the password immediately from **Settings → Permissions**.
+
+Run `npm run check:security` for a read-only audit of password hashes, shipped bundles, the
+login form, and remote drift.
 
 ### One-command setup
 
@@ -303,8 +312,8 @@ addons inside its snapshot:
 2. it copies the compiled binding to `node_sqlite3.node` next to the executable.
 
 Ship **`SANGAM.exe` + `node_sqlite3.node` together**. Everything else is created next to the
-executable on first launch: `database.sqlite` (new DB with the default `admin` / `admin123`
-account if absent), `backups/`, `uploads/`, `select_file.ps1`, `select_folder.ps1`.
+executable on first launch: `database.sqlite` (new DB with the bootstrap `admin` account if
+absent — its `admin123` password, or `MBVSV_ADMIN_PASSWORD`, is stored only as a bcrypt hash), `backups/`, `uploads/`, `select_file.ps1`, `select_folder.ps1`.
 The web UI is **not** copied beside the exe — `client/dist/**/*` is bundled into the
 snapshot by the `pkg.assets` entry and served from there.
 
