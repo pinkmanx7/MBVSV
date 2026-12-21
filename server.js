@@ -2001,8 +2001,28 @@ if (fs.existsSync(clientDistPath)) {
   console.log(`Configured static client asset serving from: ${clientDistPath}`);
 }
 
+// --- INITIAL CREDENTIAL CHECK ---
+// Warn (never block) while any account still uses a well-known default password.
+const KNOWN_DEFAULT_PASSWORDS = ['admin123', 'password', '123456'];
+async function warnOnDefaultCredentials() {
+  try {
+    const users = await db('users').select('id', 'username', 'password_hash');
+    for (const user of users) {
+      for (const candidate of KNOWN_DEFAULT_PASSWORDS) {
+        if (await bcrypt.compare(candidate, user.password_hash)) {
+          console.warn(`[SECURITY] User "${user.username}" still uses a default password. Change it from Settings before sharing this database.`);
+          break;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[SECURITY] Could not run the default-credential check:', err.message);
+  }
+}
+
 // --- SERVER INITIALIZATION ---
-initDb().then(() => {
+initDb().then(async () => {
+  await warnOnDefaultCredentials();
   app.listen(PORT, () => {
     console.log(`Backend server is running on http://localhost:${PORT}`);
     if (process.pkg) {

@@ -4,8 +4,10 @@ import { Users, Receipt, Calendar, Bell, FileText, MessageSquare, CreditCard, Da
 
 const Login = ({ onLoginSuccess }) => {
   const { language, toggleLanguage, t, theme, toggleTheme } = useLanguage();
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
+  // Never pre-fill credentials. The documented bootstrap account (admin) is a
+  // reference for the installer only; it must be typed by the human.
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
@@ -14,13 +16,18 @@ const Login = ({ onLoginSuccess }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    const cleanUsername = username.trim();
+    if (!cleanUsername || !password) {
+      setError('Username and password are required');
+      return;
+    }
     setSubmitting(true);
 
     try {
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ username: cleanUsername, password })
       });
 
       const data = await response.json();
@@ -142,6 +149,9 @@ const Login = ({ onLoginSuccess }) => {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    inputMode="text"
                     style={{ paddingLeft: '38px' }}
                     required
                   />
@@ -167,6 +177,8 @@ const Login = ({ onLoginSuccess }) => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     autoComplete="current-password"
+                    spellCheck={false}
+                    autoCapitalize="none"
                     style={{ paddingLeft: '38px', paddingRight: '38px' }}
                     required
                   />

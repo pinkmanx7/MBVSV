@@ -61,7 +61,10 @@ async function initDb() {
     });
     console.log('Table "users" created.');
 
-    const passwordHash = await bcrypt.hash('admin123', 10);
+    // Bootstrap password. Override with MBVSV_ADMIN_PASSWORD before first run;
+    // whatever the value, it is stored only as a bcrypt hash.
+    const bootstrapPassword = process.env.MBVSV_ADMIN_PASSWORD || 'admin123';
+    const passwordHash = await bcrypt.hash(bootstrapPassword, 10);
     await db('users').insert({
       username: 'admin',
       password_hash: passwordHash,
