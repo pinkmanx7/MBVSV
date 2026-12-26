@@ -202,6 +202,8 @@ const Sidebar = ({ currentPage, setCurrentPage, onLogout, currentUser }) => {
                 <li>
                   <button
                     className={`sidebar-menu-item ${isActive ? 'active' : ''}`}
+                    // Lets the Android hardware back button return to the dashboard.
+                    data-page={item.id}
                     onClick={() => {
                       setExecutivesOpen(false); // Accordion behavior: close submenus on main item click
                       setSettingsOpen(false);

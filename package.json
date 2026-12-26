@@ -15,7 +15,8 @@
     "check:data": "node scripts/sync-data.js --check",
     "sync:branches": "node scripts/sync-branches.js",
     "sync": "node scripts/sync-data.js && node scripts/sync-branches.js",
-    "check:security": "node scripts/security-audit.js"
+    "check:security": "node scripts/security-audit.js",
+    "check:android": "node scripts/android-compat.js"
   },
   "pkg": {
     "assets": [

@@ -1,16 +1,72 @@
-/* Android-only mobile adaptation for the Sangam Management System */
+/* ==========================================================================
+   Android-only mobile adaptation for the Sangam Management System
+   Loaded by the packaged APK only (see build-android-assets.mjs), so nothing
+   here changes the desktop/PC build.
+
+   Sections
+     1. Phone foundations (text scaling, tap feel, scrolling, safe areas)
+     2. Layout for headphones-sized screens (drawer, header, panels)
+     3. Motion: page, cards, drawer, press feedback, snackbar
+     4. Tables, forms and modals on a touch screen
+     5. Reduced-motion and small-phone tuning
+   ========================================================================== */
+
+:root {
+  --sangam-ease: cubic-bezier(.22, 1, .36, 1);
+  --sangam-ease-in-out: cubic-bezier(.4, 0, .2, 1);
+  --sangam-safe-top: env(safe-area-inset-top, 0px);
+  --sangam-safe-right: env(safe-area-inset-right, 0px);
+  --sangam-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sangam-safe-left: env(safe-area-inset-left, 0px);
+}
+
 @media (max-width: 900px) {
+
+  /* ---------- 1. Phone foundations ---------- */
+
+  /* Android font boosting enlarges text inside wide blocks and breaks cards
+     and table headers. Pin the scale so the layout is predictable. */
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   html, body, #root { width: 100%; min-height: 100%; }
-  body { overflow-x: hidden; }
+  body {
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: rgba(37, 99, 235, .12);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* No 300 ms tap delay on form controls, and no accidental text selection
+     when tapping navigation. Long-press still selects inside inputs/tables. */
+  button, .btn, .tab-btn, .sidebar-menu-item, .login-chip, .btn-lang {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input, textarea, select { touch-action: manipulation; }
+
+  /* Momentum scrolling everywhere the app scrolls. */
+  .app-body,
+  .custom-table-container,
+  .modal-content,
+  .app-sidebar,
+  .sidebar-menu {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ---------- 2. Layout ---------- */
 
   #sangam-mobile-menu {
     position: fixed;
-    top: 14px;
-    left: 10px;
+    top: calc(10px + var(--sangam-safe-top));
+    left: calc(8px + var(--sangam-safe-left));
     z-index: 10001;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
     border: 1px solid var(--border, #24344e);
     background: var(--surface, #111c2e);
     box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,.35));
@@ -20,6 +76,7 @@
     justify-content: center;
     gap: 4px;
     cursor: pointer;
+    transition: transform .18s var(--sangam-ease), background-color .18s ease;
   }
   #sangam-mobile-menu span {
     display: block;
@@ -27,7 +84,9 @@
     height: 2px;
     border-radius: 2px;
     background: var(--primary, #4f8ef7);
+    transition: transform .22s var(--sangam-ease), opacity .18s ease;
   }
+  #sangam-mobile-menu:active { transform: scale(.92); }
 
   #sangam-mobile-overlay {
     display: none;
@@ -35,9 +94,12 @@
     inset: 0;
     z-index: 9998;
     background: rgba(2, 8, 20, .66);
-    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    transition: opacity .22s var(--sangam-ease-in-out);
   }
-  body.sangam-nav-open #sangam-mobile-overlay { display: block; }
+  body.sangam-nav-open #sangam-mobile-overlay { display: block; opacity: 1; }
 
   .app-sidebar {
     position: fixed !important;
@@ -46,18 +108,42 @@
     bottom: 0;
     z-index: 9999;
     width: min(82vw, 300px) !important;
+    padding-top: var(--sangam-safe-top);
+    padding-bottom: var(--sangam-safe-bottom);
     transform: translateX(-105%);
-    transition: transform .24s cubic-bezier(.4,0,.2,1);
+    transition: transform .26s var(--sangam-ease);
+    will-change: transform;
   }
   body.sangam-nav-open .app-sidebar { transform: translateX(0); }
+  /* Slide the menu items in slightly after the drawer so it feels alive. */
+  body.sangam-nav-open .app-sidebar .sidebar-menu > li,
+  body.sangam-nav-open .app-sidebar .sidebar-footer {
+    animation: sangamDrawerItem .32s var(--sangam-ease) both;
+  }
+  body.sangam-nav-open .app-sidebar .sidebar-menu > li:nth-child(1) { animation-delay: .04s; }
+  body.sangam-nav-open .app-sidebar .sidebar-menu > li:nth-child(2) { animation-delay: .07s; }
+  body.sangam-nav-open .app-sidebar .sidebar-menu > li:nth-child(3) { animation-delay: .1s; }
+  body.sangam-nav-open .app-sidebar .sidebar-menu > li:nth-child(4) { animation-delay: .13s; }
+  body.sangam-nav-open .app-sidebar .sidebar-menu > li:nth-child(5) { animation-delay: .16s; }
+  body.sangam-nav-open .app-sidebar .sidebar-menu > li:nth-child(n+6) { animation-delay: .19s; }
+  body.sangam-nav-open .app-sidebar .sidebar-footer { animation-delay: .22s; }
 
-  .app-container { width: 100%; height: 100%; }
-  .app-body { padding: 12px !important; }
+  .app-container {
+    width: 100%;
+    height: 100%;
+    padding-left: var(--sangam-safe-left);
+    padding-right: var(--sangam-safe-right);
+  }
+  .app-body {
+    padding: 12px !important;
+    padding-bottom: calc(20px + var(--sangam-safe-bottom)) !important;
+    overflow-y: auto;
+  }
 
   .app-container > header {
-    margin: 8px 8px 0 8px !important;
+    margin: calc(6px + var(--sangam-safe-top)) 8px 0 8px !important;
     padding: 10px 12px !important;
-    border-radius: 12px !important;
+    border-radius: 14px !important;
   }
   .app-container > header > div:first-child {
     padding-left: 46px;
@@ -68,7 +154,7 @@
   .app-container > header .user-badge > div:last-child { display: none; }
   .app-container > header > div:first-child > div:last-child { gap: 12px !important; }
 
-  .glass-panel { border-radius: 12px !important; }
+  .glass-panel { border-radius: 14px !important; }
 
   main [style*="grid-template-columns"] {
     grid-template-columns: 1fr !important;
@@ -79,25 +165,251 @@
   main [style*="minWidth"] { min-width: 0 !important; }
   main input, main select, main textarea { max-width: 100%; }
   main img { max-width: 100%; }
-  main table { min-width: 640px; }
-  .form-control { font-size: 16px !important; }
-  .btn { min-height: 38px; }
 
-  .login-page { padding: 12px !important; }
-  .login-card { border-radius: 18px !important; min-height: 0 !important; }
+  /* ---------- 3. Motion ---------- */
+
+  /* Page change: the new view fades up from the bottom. */
+  .app-body > * {
+    animation: sangamPageIn .28s var(--sangam-ease) both;
+  }
+
+  /* Cards and panels rise in with a short stagger, top to bottom. */
+  .app-body .dashboard-grid > *,
+  .app-body .charts-grid > * {
+    animation: sangamRise .34s var(--sangam-ease) both;
+  }
+  .app-body .dashboard-grid > *:nth-child(1) { animation-delay: .02s; }
+  .app-body .dashboard-grid > *:nth-child(2) { animation-delay: .06s; }
+  .app-body .dashboard-grid > *:nth-child(3) { animation-delay: .1s; }
+  .app-body .dashboard-grid > *:nth-child(4) { animation-delay: .14s; }
+  .app-body .dashboard-grid > *:nth-child(n+5) { animation-delay: .18s; }
+  .app-body .charts-grid > *:nth-child(2) { animation-delay: .08s; }
+
+  /* Row entrance for lists and tables: subtle, capped at 12 rows so long
+     member lists do not animate for a whole second. */
+  .app-body .custom-table tbody tr:nth-child(-n+12) {
+    animation: sangamRowIn .3s var(--sangam-ease) both;
+  }
+  .app-body .custom-table tbody tr:nth-child(1) { animation-delay: .01s; }
+  .app-body .custom-table tbody tr:nth-child(2) { animation-delay: .03s; }
+  .app-body .custom-table tbody tr:nth-child(3) { animation-delay: .05s; }
+  .app-body .custom-table tbody tr:nth-child(4) { animation-delay: .07s; }
+  .app-body .custom-table tbody tr:nth-child(5) { animation-delay: .09s; }
+  .app-body .custom-table tbody tr:nth-child(n+6) { animation-delay: .11s; }
+
+  /* Press feedback: buttons, tabs, drawer items and cards respond to touch. */
+  .btn,
+  .tab-btn,
+  .login-chip,
+  .btn-lang,
+  .sidebar-menu-item {
+    transition: transform .14s var(--sangam-ease), box-shadow .18s ease,
+                background-color .18s ease, color .18s ease, opacity .18s ease;
+  }
+  .btn:active,
+  .tab-btn:active,
+  .login-chip:active,
+  .btn-lang:active,
+  .sidebar-menu-item:active {
+    transform: scale(.97);
+    opacity: .92;
+  }
+  .dashboard-card:active,
+  .glass-panel:active { transform: scale(.995); }
+  .sidebar-menu-item.active {
+    position: relative;
+  }
+  .sidebar-menu-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 18%;
+    bottom: 18%;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--accent-yellow, #ffd54f);
+    animation: sangamBarIn .3s var(--sangam-ease) both;
+  }
+
+  /* Login: the card and the panel settle in instead of popping. */
+  .login-page {
+    padding: calc(12px + var(--sangam-safe-top)) 12px calc(12px + var(--sangam-safe-bottom)) 12px !important;
+    min-height: 100dvh;
+  }
+  .login-card {
+    border-radius: 18px !important;
+    min-height: 0 !important;
+    animation: sangamLoginIn .38s var(--sangam-ease) both;
+  }
+  .login-hero { animation: sangamFadeIn .5s ease both; }
+  .login-panel { animation: sangamFadeIn .5s .1s ease both; }
+
+  /* Modals: bottom-sheet style rise. */
+  .modal-overlay {
+    animation: sangamFadeIn .18s ease both;
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+  .modal-content {
+    animation: sangamSheetIn .3s var(--sangam-ease) both;
+    max-height: 92dvh !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 16px 16px 0 0 !important;
+  }
+
+  /* Nav snackbar (export / share / back-to-exit feedback). */
+  .sangam-snackbar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(18px + var(--sangam-safe-bottom));
+    transform: translate(-50%, 140%);
+    z-index: 10050;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: max-content;
+    max-width: min(92vw, 460px);
+    min-width: min(78vw, 300px);
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: #0f1b2d;
+    color: #eef3fb;
+    border: 1px solid rgba(148, 180, 230, .22);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, .45);
+    font-size: .84rem;
+    line-height: 1.35;
+    transition: transform .28s var(--sangam-ease), opacity .28s ease;
+    opacity: 0;
+  }
+  .sangam-snackbar.show { transform: translate(-50%, 0); opacity: 1; }
+  .sangam-snackbar .sangam-snackbar-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .sangam-snackbar .sangam-snackbar-action {
+    flex: 0 0 auto;
+    border: none;
+    background: transparent;
+    color: var(--accent-yellow, #ffd54f);
+    font: inherit;
+    font-weight: 600;
+    letter-spacing: .3px;
+    text-transform: uppercase;
+    font-size: .76rem;
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .sangam-snackbar .sangam-snackbar-action:active { background: rgba(255, 213, 79, .16); }
+
+  /* ---------- 4. Tables, forms, modals ---------- */
+
+  main table { min-width: 640px; }
+  /* Scrollable table with a soft fade so it is obvious more columns exist. */
+  .custom-table-container {
+    overflow-x: auto;
+    border-radius: 12px;
+  }
+  .custom-table-container table { min-width: 640px; }
+  .custom-table th { position: sticky; top: 0; z-index: 1; }
+
+  /* A 271-member table lays out every row (and decodes every photo) at once,
+     which freezes the phone WebView for seconds after the list opens.
+     content-visibility skips the work for rows that are off screen;
+     browsers without support simply ignore it. */
+  main .custom-table tbody tr {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 84px;
+  }
+
+  /* Row action buttons must stay on one line inside a table cell. The generic
+     `.btn { flex: 1 1 100% }` rule below would stack them and make every row
+     ~3x taller, so only three members fit on a phone screen. */
+  main .custom-table td .btn,
+  main .custom-table td button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 34px;
+    padding: 6px 10px !important;
+  }
+  main .custom-table td > div[style*="display: flex"],
+  main .custom-table td > div[style*="display:flex"] {
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+  }
+
+  .form-control { font-size: 16px !important; min-height: 42px; }
+  .btn { min-height: 42px; border-radius: 10px; }
+
+  /* Native date/time pickers and number spinners must stay tappable. */
+  input[type="date"], input[type="time"], input[type="month"] { min-height: 42px; }
+
+  /* Keep iOS/Android focus from jumping under the keyboard. */
+  .app-body { scroll-padding-bottom: 140px; }
+}
+
+@keyframes sangamPageIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sangamFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sangamRise {
+  from { opacity: 0; transform: translateY(12px) scale(.99); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sangamRowIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sangamDrawerItem {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sangamLoginIn {
+  from { opacity: 0; transform: translateY(16px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sangamSheetIn {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sangamBarIn {
+  from { transform: scaleY(.2); opacity: .3; }
+  to { transform: none; opacity: 1; }
 }
 
 @media (max-width: 480px) {
-  .app-body { padding: 8px !important; }
+  .app-body { padding: 8px !important; padding-bottom: calc(18px + var(--sangam-safe-bottom)) !important; }
   .dashboard-grid { grid-template-columns: 1fr !important; }
   main [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+  .app-container > header { margin-left: 6px !important; margin-right: 6px !important; }
+
+  /* The header action row (language, theme, bell, settings, avatar) must fit
+     on a 360px-wide phone instead of clipping the avatar off the right edge. */
+  .app-container > header > div:first-child > div:last-child { gap: 8px !important; }
+  .btn-lang { padding: 5px 9px !important; font-size: 0.78rem !important; }
+  .language-selector-container { gap: 6px !important; font-size: 0.82rem; }
+  .user-avatar { width: 32px !important; height: 32px !important; font-size: 0.82rem; }
+  .app-container > header svg { width: 18px; height: 18px; }
+}
+
+@media (max-width: 400px) {
+  /* Drop the decorative globe so the controls still fit one row. */
+  .language-selector-container > svg { display: none !important; }
+  .app-container > header > div:first-child { padding-left: 44px; }
+  .app-container > header > div:first-child > div:last-child { gap: 6px !important; }
+  .btn-lang { padding: 4px 7px !important; font-size: 0.74rem !important; }
+  .user-avatar { width: 30px !important; height: 30px !important; }
 }
 
 @media (max-width: 900px) {
   body.sangam-nav-open #sangam-mobile-menu { display: none !important; }
-}
-
-@media (max-width: 900px) {
   main [style*="maxWidth"] { max-width: 100% !important; }
   main [style*="flexGrow"] { flex-basis: 100%; }
   main .form-control,
@@ -144,4 +456,23 @@
     min-width: 0 !important;
     max-width: 100% !important;
   }
+}
+
+/* ---------- 5. Accessibility: honour the system animation switch ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .app-body > *,
+  .app-body .dashboard-grid > *,
+  .app-body .charts-grid > *,
+  .app-body .custom-table tbody tr,
+  .app-sidebar,
+  body.sangam-nav-open .app-sidebar .sidebar-menu > li,
+  body.sangam-nav-open .app-sidebar .sidebar-footer,
+  .login-card, .login-hero, .login-panel,
+  .modal-overlay, .modal-content,
+  .sidebar-menu-item.active::before {
+    animation: none !important;
+    transition: none !important;
+  }
+  #sangam-mobile-overlay,
+  .sangam-snackbar { transition: opacity .12s linear !important; }
 }

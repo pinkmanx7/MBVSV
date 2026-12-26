@@ -26,6 +26,16 @@ The same code can be packaged as a single Windows `.exe` with `pkg`.
 - Tamil / English UI and light / dark theme
 - Excel/CSV export
 
+### Android edition (v1.1.0)
+
+The same app, offline on a phone: `MBVSV-Sangam-Android.apk` (universal, all ABIs) and
+`MBVSV-Sangam-Android-arm64.apk` (70 MB, modern phones) — Android 7.0+, signed with the same key
+as 1.0.0 so it installs as an update. It adds a working hardware back button, the Android share
+sheet for exports, printing of build-in-new-window reports, external WhatsApp/dialer/maps links,
+offline-safe member photos, lazy-loaded long lists, motion throughout the UI, and a startup that
+never waits on a network font. Details, rebuild steps and the verification log are in
+[ANDROID.md](ANDROID.md).
+
 ---
 
 ## Requirements
