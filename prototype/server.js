@@ -13,9 +13,49 @@ const app = express();
 const PORT = process.env.PORT || 5050;
 const JWT_SECRET = process.env.JWT_SECRET || 'SANGAM_SECRET_2026_KEY_VAL';
 
+// --- HELPER: request validation -------------------------------------------
+// The forms are the primary guard, but the API is also called from the Android
+// build and from scripts. A missing field must answer 400 with a readable
+// message instead of surfacing a raw SQLite constraint error as a 500.
+const missingFields = (body, fields) =>
+  fields.filter((field) => {
+    const value = body ? body[field] : undefined;
+    return value === undefined || value === null || String(value).trim() === '';
+  });
+
+const requireFields = (res, body, fields) => {
+  const missing = missingFields(body, fields);
+  if (!missing.length) return false;
+  res.status(400).json({
+    message: `Missing required field(s): ${missing.join(', ')}`,
+    missing
+  });
+  return true;
+};
+
+// Maps database constraint failures onto a client error so the UI can show a
+// helpful message (and the server log stays free of stack traces for bad input).
+const sendDbError = (res, err, fallbackMessage) => {
+  const raw = err && err.message ? String(err.message) : '';
+  if (/SQLITE_CONSTRAINT/i.test(raw)) {
+    const match = raw.match(/NOT NULL constraint failed: *(?:\w+\.)?(\w+)/i);
+    return res.status(400).json({
+      message: match ? `Missing required field: ${match[1]}` : 'A required field is missing.'
+    });
+  }
+  return res.status(500).json({ message: fallbackMessage, error: raw });
+};
+
 app.use(cors());
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
+
+// Liveness probe. The packaged Android app polls this before showing the UI,
+// and it is handy for checking a deployed PC server.
+app.get('/api/health', (req, res) => {
+  const platform = process.env.SANGAM_MOBILE === '1' ? 'android' : (process.pkg ? 'packaged' : 'desktop');
+  res.json({ ok: true, platform, time: new Date().toISOString() });
+});
 
 app.post('/api/logs', (req, res) => {
   console.log('\n========================================');
@@ -271,25 +311,71 @@ app.get('/api/members/:id', authenticateToken, async (req, res) => {
   }
 });
 
+const MAX_IMPORT_BYTES = 15 * 1024 * 1024; // 15 MB of spreadsheet data
+const MAX_IMPORT_ROWS = 20000;
+
+// Rejects anything that is not a real spreadsheet container before SheetJS
+// touches it. Keeps a renamed .exe / .html upload from reaching the parser.
+const hasSpreadsheetSignature = (buffer) => {
+  if (!buffer || buffer.length < 4) return false;
+  const head = buffer.subarray(0, 8);
+  // ZIP (xlsx) "PK\x03\x04" / "PK\x05\x06"
+  const isZip = head[0] === 0x50 && head[1] === 0x4b;
+  // Legacy OLE2 (xls) D0 CF 11 E0 A1 B1 1A E1
+  const isOle = head[0] === 0xd0 && head[1] === 0xcf && head[2] === 0x11 && head[3] === 0xe0;
+  if (isZip || isOle) return true;
+  // Plain CSV / TSV: valid UTF-8 text with no binary control bytes.
+  const sample = buffer.subarray(0, 2048);
+  for (const byte of sample) {
+    if (byte === 0) return false;
+    if (byte < 0x09) return false;
+  }
+  return true;
+};
+
 app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
   const { fileData } = req.body;
-  if (!fileData) {
+  if (!fileData || typeof fileData !== 'string') {
     return res.status(400).json({ message: 'No file data provided' });
   }
 
   try {
     // Decode base64
     const base64Data = fileData.replace(/^data:.*?;base64,/, "");
+    if (!/^[A-Za-z0-9+/=\s]+$/.test(base64Data)) {
+      return res.status(400).json({ message: 'Invalid file data' });
+    }
     const buffer = Buffer.from(base64Data, 'base64');
 
-    // Read excel workbook
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    if (buffer.length === 0) {
+      return res.status(400).json({ message: 'The uploaded file is empty' });
+    }
+    if (buffer.length > MAX_IMPORT_BYTES) {
+      return res.status(413).json({ message: 'File too large. Please upload a sheet smaller than 15 MB.' });
+    }
+    if (!hasSpreadsheetSignature(buffer)) {
+      return res.status(400).json({ message: 'Unsupported file. Please upload an .xlsx, .xls or .csv file.' });
+    }
+
+    // Read excel workbook (row-capped so a huge sheet cannot exhaust memory)
+    const workbook = XLSX.read(buffer, {
+      type: 'buffer',
+      cellDates: true,
+      sheetRows: MAX_IMPORT_ROWS + 1,
+      bookVBA: false
+    });
     const sheetName = workbook.SheetNames[0];
+    if (!sheetName) {
+      return res.status(400).json({ message: 'The uploaded file has no worksheet' });
+    }
     const worksheet = workbook.Sheets[sheetName];
     const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
 
     if (rows.length === 0) {
       return res.status(400).json({ message: 'The Excel sheet is empty' });
+    }
+    if (rows.length > MAX_IMPORT_ROWS) {
+      return res.status(413).json({ message: `Too many rows. Please import at most ${MAX_IMPORT_ROWS} members per file.` });
     }
 
     let importedCount = 0;
@@ -300,10 +386,12 @@ app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
       let nextNum = (await getMaxMemberNumber(trx)) + 1;
 
       for (const row of rows) {
-        // Normalize keys (remove spaces, lowercase)
+        // Normalize keys (remove spaces, lowercase). Keys that could poison
+        // Object.prototype are skipped outright.
         const normalizedRow = {};
         Object.keys(row).forEach(key => {
           const normKey = key.trim().toLowerCase().replace(/\s+/g, '_');
+          if (normKey === '__proto__' || normKey === 'constructor' || normKey === 'prototype') return;
           normalizedRow[normKey] = row[key];
         });
 
@@ -384,6 +472,10 @@ app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
 
     function parseExcelDate(val) {
       if (!val) return null;
+      if (val instanceof Date) {
+        if (Number.isNaN(val.getTime())) return null;
+        return val.toISOString().split('T')[0];
+      }
       if (typeof val === 'number') {
         // Excel serial date number (assuming 1900 date system)
         const date = new Date((val - 25569) * 86400 * 1000);
@@ -414,6 +506,7 @@ app.post('/api/members/bulk-upload', authenticateToken, async (req, res) => {
 
 app.post('/api/members', authenticateToken, async (req, res) => {
   const memberData = req.body;
+  if (requireFields(res, memberData, ['name_ta', 'name_en', 'mobile'])) return;
   try {
     // Generate Member Number if empty - always one more than the highest
     // existing number so it stays in sync with the S.No in the directory.
@@ -471,7 +564,7 @@ app.post('/api/members', authenticateToken, async (req, res) => {
     await logAction(req.user.id, req.user.username, `Registered member: ${memberData.name_en} (${memberData.member_no})`, req);
     res.status(201).json({ id: newId, ...memberData });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to register member', error: err.message });
+    sendDbError(res, err, 'Failed to register member');
   }
 });
 
@@ -504,7 +597,7 @@ app.put('/api/members/:id', authenticateToken, async (req, res) => {
     await logAction(req.user.id, req.user.username, `Updated member: ${exists.name_en} (${exists.member_no})`, req);
     res.json({ message: 'Member updated successfully' });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to update member', error: err.message });
+    sendDbError(res, err, 'Failed to update member');
   }
 });
 
@@ -564,6 +657,10 @@ app.post('/api/fees', authenticateToken, async (req, res) => {
     concession,
     fine
   } = req.body;
+  if (requireFields(res, req.body, ['member_id', 'fee_type', 'amount', 'paid_date', 'financial_year'])) return;
+  if (!Number.isFinite(Number(amount))) {
+    return res.status(400).json({ message: 'Fee amount must be a number' });
+  }
   try {
     const member = await db('members').where({ id: member_id }).first();
     if (!member) return res.status(404).json({ message: 'Member not found' });
@@ -598,7 +695,7 @@ app.post('/api/fees', authenticateToken, async (req, res) => {
     await logAction(req.user.id, req.user.username, `Collected ${fee_type} fee of Rs.${amount} from ${member.name_en} (${member.member_no})`, req);
     res.status(201).json({ id: newId, receipt_no, amount, fee_type, paid_date, member });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to record fee payment', error: err.message });
+    sendDbError(res, err, 'Failed to record fee payment');
   }
 });
 
@@ -853,6 +950,7 @@ app.get('/api/events', authenticateToken, async (req, res) => {
 
 app.post('/api/events', authenticateToken, async (req, res) => {
   const { title_ta, title_en, event_type, date, time, venue, status, chief_guest, description } = req.body;
+  if (requireFields(res, req.body, ['title_ta', 'title_en', 'date'])) return;
   try {
     const [newId] = await db('events').insert({
       title_ta,
@@ -869,12 +967,13 @@ app.post('/api/events', authenticateToken, async (req, res) => {
     await logAction(req.user.id, req.user.username, `Created event: ${title_en} scheduled on ${date}`, req);
     res.status(201).json({ id: newId, title_ta, title_en, event_type, date, time, venue, status });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to schedule event', error: err.message });
+    sendDbError(res, err, 'Failed to schedule event');
   }
 });
 
 app.put('/api/events/:id', authenticateToken, async (req, res) => {
   const { title_ta, title_en, event_type, date, time, venue, status, chief_guest, description } = req.body;
+  if (requireFields(res, req.body, ['title_ta', 'title_en', 'date'])) return;
   try {
     await db('events').where({ id: req.params.id }).update({
       title_ta,
@@ -891,7 +990,7 @@ app.put('/api/events/:id', authenticateToken, async (req, res) => {
     await logAction(req.user.id, req.user.username, `Updated event: ${title_en} (${req.params.id})`, req);
     res.json({ message: 'Event updated successfully' });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to update event' });
+    sendDbError(res, err, 'Failed to update event');
   }
 });
 
@@ -1034,6 +1133,36 @@ const backupBaseDir = process.pkg
 if (!fs.existsSync(backupBaseDir)) {
   fs.mkdirSync(backupBaseDir);
 }
+
+// Resolves a user-supplied name inside a directory without ever escaping it.
+// Returns null when the name is not a plain file name in that directory, which
+// blocks "../../database.sqlite" style path traversal on download and restore.
+const resolveFileInDir = (dir, fileName) => {
+  const name = String(fileName === undefined || fileName === null ? '' : fileName);
+  if (!name || name !== path.basename(name) || name === '.' || name === '..') return null;
+  if (/[\\/]/.test(name) || name.includes('\0')) return null;
+  const resolvedDir = path.resolve(dir);
+  const target = path.resolve(resolvedDir, name);
+  if (path.dirname(target) !== resolvedDir) return null;
+  return target;
+};
+
+// Sets download headers that keep the browser saving (not rendering) the file
+// and keep the name readable in every browser, mobile included.
+const sendDownloadHeaders = (res, fileName, contentType = 'application/octet-stream') => {
+  const asciiName = String(fileName).replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  const utf8Name = encodeURIComponent(String(fileName));
+  res.setHeader('Content-Type', contentType);
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${asciiName}"; filename*=UTF-8''${utf8Name}`
+  );
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+};
+
+const BACKUP_FILE_PATTERN = /\.(db|sqlite|sqlite3|bak|backup)$/i;
 
 const getBackupDir = async () => {
   try {
@@ -1211,7 +1340,10 @@ app.post('/api/backups/restore', authenticateToken, async (req, res) => {
   const { fileName } = req.body;
   try {
     const backupDir = await getBackupDir();
-    const backupFilePath = path.join(backupDir, fileName);
+    const backupFilePath = resolveFileInDir(backupDir, fileName);
+    if (!backupFilePath || !BACKUP_FILE_PATTERN.test(backupFilePath)) {
+      return res.status(400).json({ message: 'Invalid backup file name' });
+    }
     if (!fs.existsSync(backupFilePath)) {
       return res.status(404).json({ message: 'Backup file not found' });
     }
@@ -1342,13 +1474,28 @@ app.post('/api/backups/restore-from-file', authenticateToken, async (req, res) =
 
 
 app.get('/api/backups/download/:fileName', authenticateToken, async (req, res) => {
-  const { fileName } = req.params;
-  const backupDir = await getBackupDir();
-  const filePath = path.join(backupDir, fileName);
-  if (!fs.existsSync(filePath)) {
-    return res.status(404).json({ message: 'Backup file not found on disk' });
+  try {
+    const backupDir = await getBackupDir();
+    const filePath = resolveFileInDir(backupDir, req.params.fileName);
+    if (!filePath || !BACKUP_FILE_PATTERN.test(filePath)) {
+      return res.status(400).json({ message: 'Invalid backup file name' });
+    }
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ message: 'Backup file not found on disk' });
+    }
+    const stats = fs.statSync(filePath);
+    sendDownloadHeaders(res, path.basename(filePath));
+    res.setHeader('Content-Length', stats.size);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', (err) => {
+      console.error('Backup download failed:', err);
+      if (!res.headersSent) res.status(500).json({ message: 'Failed to read backup file' });
+      else res.destroy(err);
+    });
+    stream.pipe(res);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to download backup', error: err.message });
   }
-  res.download(filePath);
 });
 
 app.delete('/api/backups/:id', authenticateToken, async (req, res) => {
@@ -1360,8 +1507,8 @@ app.delete('/api/backups/:id', authenticateToken, async (req, res) => {
     }
 
     const backupDir = await getBackupDir();
-    const filePath = path.join(backupDir, backup.file_name);
-    if (fs.existsSync(filePath)) {
+    const filePath = resolveFileInDir(backupDir, backup.file_name);
+    if (filePath && fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }
 
@@ -1546,7 +1693,7 @@ app.post('/api/executives/designations', authenticateToken, async (req, res) => 
   }
   try {
     const maxOrder = await db('executive_designations').max('display_order as max').first();
-    const newOrder = ((maxOrder && maxOrder.max) || 0) + 1;
+    const newOrder = (maxOrder && maxOrder.max ? maxOrder.max : 0) + 1;
     const [newId] = await db('executive_designations').insert({
       designation_tamil,
       designation_english,
