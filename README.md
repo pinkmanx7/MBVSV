@@ -28,7 +28,9 @@ The same code can be packaged as a single Windows `.exe` with `pkg`.
 
 ### Android edition (v1.1.0)
 
-The same app, offline on a phone: `MBVSV-Sangam-Android.apk` (universal, all ABIs) and
+Install it straight from
+**[the Android 1.1.0 release](https://github.com/pinkmanx7/MBVSV/releases/tag/android-v1.1.0)**
+— the same app, offline on a phone: `MBVSV-Sangam-Android.apk` (universal, all ABIs) and
 `MBVSV-Sangam-Android-arm64.apk` (70 MB, modern phones) — Android 7.0+, signed with the same key
 as 1.0.0 so it installs as an update. It adds a working hardware back button, the Android share
 sheet for exports, printing of build-in-new-window reports, external WhatsApp/dialer/maps links,

@@ -10,6 +10,10 @@ same SQLite data, with no PC or internet connection required after install.
 
 ## Installable APKs (version 1.1.0)
 
+Download from the release page —
+**[MBVSV — Android 1.1.0](https://github.com/pinkmanx7/MBVSV/releases/tag/android-v1.1.0)**
+(`android-v1.1.0` tag). No build is needed to install it.
+
 | File | Size | Architectures | Use it for |
 | --- | --- | --- | --- |
 | `MBVSV-Sangam-Android.apk` | 184 MB | `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64` | **Universal** — one file that installs on any Android 7.0+ phone or tablet |
@@ -29,7 +33,12 @@ Android asks), or:
 adb install -r MBVSV-Sangam-Android.apk
 ```
 
-SHA-256 checksums are in `MBVSV-Sangam-Android.apk.sha256`.
+SHA-256 checksums are in `MBVSV-Sangam-Android.apk.sha256` (also attached to the release):
+
+```
+4c939dff9c80a23b3bcc9663012d39539497cf76ff3dfca62a183765bc46af6a  MBVSV-Sangam-Android.apk
+95d7ef3b9e2a3e44be4284da8377adee2c9f27bcbcf57a084b6ceb9690746377  MBVSV-Sangam-Android-arm64.apk
+```
 
 The bootstrap login is the same as the PC app: **admin / admin123** — reference only. The
 login screen starts empty and masks the password; change it from Settings → User & Role
